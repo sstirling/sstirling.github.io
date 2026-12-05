@@ -66,6 +66,17 @@ def clean(row, key):
     return (row.get(key) or "").strip()
 
 
+def strip_trophy(text):
+    """Drop a leading trophy emoji and its colon from award text.
+
+    Every legacy AwdDesc value began "<trophy>: ". That emoji stood in for a
+    badge back when the Award column's badge image was never rendered. Now that
+    the badge image is drawn beside the text, keeping the emoji would show two
+    trophies on the same line.
+    """
+    return re.sub(r"^\s*\U0001F3C6\s*:?\s*", "", text)
+
+
 def read_csv(name):
     path = DATA / name
     if not path.exists():
@@ -89,7 +100,7 @@ def do_reporting():
             link=clean(r, "Link"),
             link_label=LABEL_READ if clean(r, "Link") else "",
             pdf=clean(r, "pdf"),
-            badge_text=clean(r, "AwdDesc"),
+            badge_text=strip_trophy(clean(r, "AwdDesc")),
             # Award holds a badge image URL. Populated on a handful of rows and
             # never rendered by the old code; now surfaced.
             badge_image=clean(r, "Award"),
@@ -110,7 +121,7 @@ def do_editing():
             image=clean(r, "Pic_Link"),
             link=clean(r, "Link"),
             link_label=LABEL_READ if clean(r, "Link") else "",
-            badge_text=clean(r, "AwdDesc"),
+            badge_text=strip_trophy(clean(r, "AwdDesc")),
             badge_image=clean(r, "Award"),
             # Every row is "Editing", so this cannot filter anything. Carried
             # across anyway; the renderer only draws filter pills for sections
@@ -210,36 +221,32 @@ def do_music():
 
 def do_photography():
     """Photography had no data file at all - 20 S3 URLs hardcoded in scripts.js,
-    every one sharing alt="Photography". The URLs are parsed out of scripts.js so
-    display order is preserved exactly; the alt text comes from
-    scripts/photo-alt.csv, written by looking at each image.
-    """
-    js = (ROOT / "scripts.js").read_text(encoding="utf-8")
-    urls = re.findall(
-        r'"(https://s3\.us-east-2\.amazonaws\.com/www\.sstirling\.com/photo/[^"]+)"',
-        js,
-    )
-    seen, ordered = set(), []
-    for u in urls:
-        if u not in seen:
-            seen.add(u)
-            ordered.append(u)
+    every one sharing alt="Photography".
 
+    scripts/photo-alt.csv is now the source of record for this section: it holds
+    the URLs in display order alongside alt text written by looking at each
+    image. It deliberately does NOT read scripts.js, because the Phase 2 rewrite
+    removed that hardcoded array - a migration that depends on a file the
+    migration itself makes obsolete can only ever be run once.
+    """
     alt_path = Path(__file__).resolve().parent / "photo-alt.csv"
-    with alt_path.open(newline="", encoding="utf-8") as fh:
-        alt_by_file = {
-            (r["filename"] or "").strip(): (r["alt"] or "").strip()
-            for r in csv.DictReader(fh)
-        }
+    if not alt_path.exists():
+        sys.exit(f"missing input: {alt_path}")
 
     out, missing = [], []
-    for u in ordered:
-        fname = u.rsplit("/", 1)[-1]
-        if fname not in alt_by_file or not alt_by_file[fname]:
-            missing.append(fname)
-        e = blank()
-        e.update(section="photography", image=u, alt=alt_by_file.get(fname, ""))
-        out.append(e)
+    seen = set()
+    with alt_path.open(newline="", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            url = (row.get("url") or "").strip()
+            alt = (row.get("alt") or "").strip()
+            if not url or url in seen:
+                continue
+            seen.add(url)
+            if not alt:
+                missing.append(url.rsplit("/", 1)[-1])
+            e = blank()
+            e.update(section="photography", image=url, alt=alt)
+            out.append(e)
 
     if missing:
         # Refuse to ship images with no alt text rather than silently emitting

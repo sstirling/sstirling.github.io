@@ -129,6 +129,7 @@ graphics,Births and deaths in NJ,,/graphics/img/nj-births-deaths-2018-fl-njam.pn
 graphics,Bilking the 911 fund,,/graphics/img/911-fund-pennies-2016-njam.png,Bilking the 911 fund,https://s3.amazonaws.com/nj-data/d3-tests/mobile-sort-grid/sortgridv2mobile.html,Learn More,,,,,
 graphics,HRRR wind gust predictions,,/assets/wind-map.png,An interactive map showing wind gusts using data from the HRRR model.,https://media.inquirer.com/tday-storm/index.html,Learn More,,,,,
 graphics,Regional flash flood warning analysis,,/assets/flash-floods.png,A hexagonal map showing Philadelphia has received an outsize number of flash flood warnings in 2026.,https://media.inquirer.com/ffloods/index.html,Learn More,,,,,
+graphics,Police are rushing to help ICE with immigration enforcement,,/assets/ICE-287g.png,A map showing ICE agreements across the state of Pennsylvania,https://www.inquirer.com/news/ice-arrests-pennsylvania-police-287g--20261105.html,Learn More,,,,,
 projects,Hereby Designated,Tracking NJ's ceremonial bills,/assets/hereby-designates.png,,/nj-designates/,Learn More,,,,Personal,hereby-designated
 projects,Rooklyn,Tracking the Brooklyn Nets five 1st round picks,/assets/rooklyn.png,,/rooklyn/,Learn More,,,,Personal,rooklyn
 projects,Devil in the Detail,"Analyzing the NJ Devils, game-by-game",/assets/devils-game-tracker.png,,/devils-game-tracker/,Learn More,,,,Personal,devils-game-tracker

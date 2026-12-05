@@ -284,6 +284,16 @@ nav.scrolled {
     margin: 0 0 0.35rem 0;
 }
 
+/* Award badge image, sized to sit on the award line without disturbing it.
+   Decorative: the award text beside it carries the meaning. */
+.card-body .award-badge {
+    width: 14px;
+    height: 14px;
+    object-fit: contain;
+    vertical-align: -2px;
+    margin-right: 0.3rem;
+}
+
 .card-body a {
     font-size: 0.8rem;
     font-weight: 600;

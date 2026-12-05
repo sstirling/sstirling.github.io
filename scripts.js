@@ -1,13 +1,34 @@
 // ========================================
-// Data Source Configuration
+// Data Source
 // ========================================
-const DATA_SOURCES = {
-    reporting: "data/portfolio-reporting.csv",
-    editing: "data/portfolio-editing.csv",
-    projects: "data/portfolio-projects.csv",
-    art: "data/art-portfolio.csv",
-    graphics: "data/portfolio-graphics.csv"
+// Every section reads from one file. A row's "section" column decides where it
+// renders; see README.md for the schema. Adding an entry anywhere on the site is
+// a single append to this file.
+const DATA_SOURCE = "data/portfolio.csv";
+
+// How each section is laid out and where it mounts.
+//
+// filters: true means "draw category pills IF this section has two or more
+// distinct tags AND the markup provides a .filter-controls element". Both
+// conditions matter: editing and projects carry a tag column where every row has
+// the same value, which cannot filter anything, and only #reporting has a
+// filter-controls div today. A section gains working pills automatically if it
+// ever satisfies both.
+const SECTIONS = {
+    reporting:   { container: "#reporting .card-grid",   layout: "card",    filters: true },
+    editing:     { container: "#editing .card-grid",     layout: "card",    filters: true },
+    graphics:    { container: "#graphics .card-grid",    layout: "card",    filters: true },
+    projects:    { container: "#projects .card-grid",    layout: "card",    filters: true },
+    art:         { container: "#art-grid",               layout: "masonry" },
+    music:       { container: "#music-list",             layout: "music"   },
+    photography: { container: "#photography-grid",       layout: "masonry" }
 };
+
+const INITIAL_VISIBLE = 4;
+const INITIAL_VISIBLE_MUSIC = 4;
+
+// Rendered beside a PDF link in the reporting cards.
+const PDF_ICON = "https://portfolio-2025.s3.us-east-2.amazonaws.com/reporting/pdfs/pdf.png";
 
 // ========================================
 // PapaParse Loader
@@ -28,53 +49,23 @@ function ensurePapaParse(callback) {
 }
 
 // ========================================
-// Default visible items per section
+// Escaping
 // ========================================
-const INITIAL_VISIBLE = 4;
-const INITIAL_VISIBLE_MUSIC = 4;
+// Cards are built as HTML strings, so every value out of the CSV is escaped
+// before it goes in. Without this a title containing an ampersand or an angle
+// bracket would corrupt the card, and a quote in a description would break out
+// of an attribute.
+function esc(value) {
+    return String(value == null ? "" : value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
 
-// ========================================
-// Shared Render Utility
-// ========================================
-function renderCardGrid(data, container, renderFn, initialCount) {
-    container.innerHTML = "";
-    const limit = initialCount || INITIAL_VISIBLE;
-
-    // Remove any existing view-more button for this section
-    const section = container.closest(".portfolio-section");
-    const existingBtn = section ? section.querySelector(".view-more-btn") : null;
-    if (existingBtn) existingBtn.remove();
-
-    data.forEach((item, i) => {
-        const card = renderFn(item);
-        if (card) {
-            card.style.transitionDelay = `${Math.min(i, limit - 1) * 40}ms`;
-            if (i >= limit) {
-                card.classList.add("hidden-item");
-            }
-            container.appendChild(card);
-        }
-    });
-
-    // Add "View more" button if there are hidden items
-    if (data.length > limit && section) {
-        const btn = document.createElement("button");
-        btn.classList.add("view-more-btn");
-        const remaining = data.length - limit;
-        btn.textContent = `View more (${remaining})`;
-        btn.addEventListener("click", () => {
-            container.querySelectorAll(".hidden-item").forEach((el, i) => {
-                el.style.transitionDelay = `${i * 40}ms`;
-                el.classList.remove("hidden-item");
-            });
-            observeElements(container.querySelectorAll(".card:not(.visible), .masonry-item:not(.visible), .music-item:not(.visible)"));
-            btn.remove();
-        });
-        // Insert after the container
-        container.after(btn);
-    }
-
-    observeElements(container.querySelectorAll(".card:not(.hidden-item), .masonry-item:not(.hidden-item), .music-item:not(.hidden-item)"));
+function val(item, key) {
+    return (item[key] || "").trim();
 }
 
 // ========================================
@@ -93,157 +84,106 @@ function observeElements(elements) {
     elements.forEach(el => observer.observe(el));
 }
 
+const ITEM_SELECTOR = ".card, .masonry-item, .music-item";
+
 // ========================================
-// Reporting Section
+// Shared Render Utility
 // ========================================
-async function loadReportingSection() {
-    const response = await fetch(DATA_SOURCES.reporting);
-    if (!response.ok) return;
+function renderItems(data, container, renderFn, initialCount) {
+    container.innerHTML = "";
+    const limit = initialCount || INITIAL_VISIBLE;
 
-    const csvData = await response.text();
-    Papa.parse(csvData, {
-        header: true,
-        skipEmptyLines: true,
-        complete: function (results) {
-            const container = document.querySelector("#reporting .card-grid");
-            const filterControls = document.querySelector("#reporting .filter-controls");
-            const data = results.data;
+    const section = container.closest(".portfolio-section");
+    const existingBtn = section ? section.querySelector(".view-more-btn") : null;
+    if (existingBtn) existingBtn.remove();
 
-            // Build filter pills
-            const categories = ["All", ...new Set(data.map(item => item["Category"].trim()))];
-            filterControls.innerHTML = "";
-            categories.forEach(category => {
-                const pill = document.createElement("button");
-                pill.textContent = category;
-                pill.dataset.category = category;
-                pill.classList.add("filter-pill");
-                if (category === "All") pill.classList.add("active");
+    data.forEach((item, i) => {
+        const el = renderFn(item);
+        if (!el) return;
+        el.style.transitionDelay = `${Math.min(i, limit - 1) * 40}ms`;
+        if (i >= limit) el.classList.add("hidden-item");
+        container.appendChild(el);
+    });
 
-                pill.addEventListener("click", () => {
-                    filterControls.querySelectorAll(".filter-pill").forEach(btn => btn.classList.remove("active"));
-                    pill.classList.add("active");
-                    const filtered = category === "All" ? data : data.filter(item => item["Category"].trim() === category);
-                    renderCardGrid(filtered, container, renderReportingCard);
-                });
-
-                filterControls.appendChild(pill);
+    if (data.length > limit && section) {
+        const btn = document.createElement("button");
+        btn.classList.add("view-more-btn");
+        btn.textContent = `View more (${data.length - limit})`;
+        btn.addEventListener("click", () => {
+            container.querySelectorAll(".hidden-item").forEach((el, i) => {
+                el.style.transitionDelay = `${i * 40}ms`;
+                el.classList.remove("hidden-item");
             });
+            observeElements(container.querySelectorAll(
+                ".card:not(.visible), .masonry-item:not(.visible), .music-item:not(.visible)"
+            ));
+            btn.remove();
+        });
+        container.after(btn);
+    }
 
-            renderCardGrid(data, container, renderReportingCard);
-        }
-    });
+    observeElements(container.querySelectorAll(
+        ".card:not(.hidden-item), .masonry-item:not(.hidden-item), .music-item:not(.hidden-item)"
+    ));
 }
 
-function renderReportingCard(item) {
+// ========================================
+// Renderers
+// ========================================
+
+// Card layout: reporting, editing, graphics, projects.
+function renderCard(item) {
+    const title = val(item, "title");
+    const image = val(item, "image");
+    const link = val(item, "link");
+    const pdf = val(item, "pdf");
+    const badgeText = val(item, "badge_text");
+    const badgeImage = val(item, "badge_image");
+    const description = val(item, "description");
+    // Fall back to the title only where no alt was written, which is how the
+    // old renderer treated every card. Graphics rows all carry real alt text.
+    const alt = val(item, "alt") || title;
+
     const card = document.createElement("div");
     card.classList.add("card");
 
     let html = "";
 
-    if (item["Pic_Link"] && item["Pic_Link"].trim()) {
-        html += `<img src="${item["Pic_Link"]}" alt="${item["Title"] || ""}" loading="lazy">`;
+    if (image) {
+        html += `<img src="${esc(image)}" alt="${esc(alt)}" loading="lazy">`;
     }
 
     html += `<div class="card-body">`;
-    html += `<h3>${item["Title"] || ""}</h3>`;
+    html += `<h3>${esc(title)}</h3>`;
 
-    if (item["Description"] && item["Description"].trim()) {
-        html += `<p>${item["Description"]}</p>`;
+    if (description) {
+        html += `<p>${esc(description)}</p>`;
     }
 
-    if (item["AwdDesc"] && item["AwdDesc"].trim()) {
-        html += `<p class="award-text">${item["AwdDesc"]}</p>`;
-    }
-
-    html += `<div class="card-links">`;
-
-    if (item["Link"] && item["Link"].trim()) {
-        html += `<a href="${item["Link"]}" target="_blank">Read More</a>`;
-    }
-
-    if (item["pdf"] && item["pdf"].trim()) {
-        html += `<a href="${item["pdf"]}" target="_blank" download><img src="https://portfolio-2025.s3.us-east-2.amazonaws.com/reporting/pdfs/pdf.png" alt="Download PDF" class="pdf-icon"></a>`;
-    }
-
-    html += `</div></div>`;
-
-    card.innerHTML = html;
-    return card;
-}
-
-// ========================================
-// Editing Section
-// ========================================
-async function loadEditingSection() {
-    const response = await fetch(DATA_SOURCES.editing);
-    if (!response.ok) return;
-
-    const csvData = await response.text();
-    Papa.parse(csvData, {
-        header: true,
-        skipEmptyLines: true,
-        complete: function (results) {
-            const container = document.querySelector("#editing .card-grid");
-            renderCardGrid(results.data, container, renderReportingCard);
+    if (badgeText || badgeImage) {
+        html += `<p class="award-text">`;
+        if (badgeImage) {
+            // Decorative: the award text beside it already says what it is, so
+            // announcing the badge again would just be noise for screen readers.
+            html += `<img class="award-badge" src="${esc(badgeImage)}" alt="" loading="lazy">`;
         }
-    });
-}
-
-// ========================================
-// Graphics Section
-// ========================================
-async function loadGraphicsSection() {
-    const response = await fetch(DATA_SOURCES.graphics);
-    if (!response.ok) return;
-
-    const csvData = await response.text();
-    Papa.parse(csvData, {
-        header: true,
-        skipEmptyLines: true,
-        complete: function (results) {
-            const container = document.querySelector("#graphics .card-grid");
-            renderCardGrid(results.data, container, renderProjectCard);
+        if (badgeText) {
+            html += esc(badgeText);
         }
-    });
-}
-
-// ========================================
-// Personal Projects Section
-// ========================================
-async function loadProjectsSection() {
-    const response = await fetch(DATA_SOURCES.projects);
-    if (!response.ok) return;
-
-    const csvData = await response.text();
-    Papa.parse(csvData, {
-        header: true,
-        skipEmptyLines: true,
-        complete: function (results) {
-            const container = document.querySelector("#projects .card-grid");
-            renderCardGrid(results.data, container, renderProjectCard);
-        }
-    });
-}
-
-function renderProjectCard(item) {
-    const card = document.createElement("div");
-    card.classList.add("card");
-
-    let html = "";
-
-    if (item["Pic_Link"] && item["Pic_Link"].trim()) {
-        html += `<img src="${item["Pic_Link"]}" alt="${item["Title"] || ""}" loading="lazy">`;
+        html += `</p>`;
     }
 
-    html += `<div class="card-body">`;
-    html += `<h3>${item["Title"] || ""}</h3>`;
-
-    if (item["Description"] && item["Description"].trim()) {
-        html += `<p>${item["Description"]}</p>`;
-    }
-
-    if (item["Link"] && item["Link"].trim()) {
-        html += `<div class="card-links"><a href="${item["Link"]}" target="_blank">Learn More</a></div>`;
+    if (link || pdf) {
+        html += `<div class="card-links">`;
+        if (link) {
+            const label = val(item, "link_label") || "Read More";
+            html += `<a href="${esc(link)}" target="_blank">${esc(label)}</a>`;
+        }
+        if (pdf) {
+            html += `<a href="${esc(pdf)}" target="_blank" download>` +
+                    `<img src="${PDF_ICON}" alt="Download PDF" class="pdf-icon"></a>`;
+        }
+        html += `</div>`;
     }
 
     html += `</div>`;
@@ -252,147 +192,143 @@ function renderProjectCard(item) {
     return card;
 }
 
-// ========================================
-// Art Section
-// ========================================
-async function loadArtSection() {
-    const response = await fetch(DATA_SOURCES.art);
-    if (!response.ok) return;
+// Masonry layout: art, photography.
+function renderMasonryItem(item) {
+    const image = val(item, "image");
+    if (!image) return null;
 
-    const csvData = await response.text();
-    Papa.parse(csvData, {
-        header: true,
-        skipEmptyLines: true,
-        complete: function (results) {
-            const container = document.getElementById("art-grid");
-            renderCardGrid(results.data, container, renderArtItem);
-        }
-    });
-}
-
-function renderArtItem(item) {
     const el = document.createElement("div");
     el.classList.add("masonry-item");
 
     const img = document.createElement("img");
-    img.src = item["assets.image_url"];
-    img.alt = item["assets.name"] || "Art piece";
+    img.src = image;
+    img.alt = val(item, "alt") || val(item, "title");
     img.loading = "lazy";
 
     el.appendChild(img);
     return el;
 }
 
+// Music: the data stores a SoundCloud track reference, not iframe markup, so the
+// player URL is assembled here. Keeps HTML out of the CSV and means the player's
+// appearance can be changed in one place.
+function renderMusicItem(item) {
+    const track = val(item, "link");
+    if (!track) return null;
+
+    const title = val(item, "title");
+    const src = "https://w.soundcloud.com/player/?url=" + encodeURIComponent(track) +
+                "&color=%2332c0c2&auto_play=false&hide_related=true" +
+                "&show_comments=false&show_user=true&show_reposts=false&show_teaser=false";
+
+    const el = document.createElement("div");
+    el.classList.add("music-item");
+
+    const frame = document.createElement("iframe");
+    frame.width = "100%";
+    frame.height = "166";
+    frame.scrolling = "no";
+    frame.frameBorder = "no";
+    frame.allow = "autoplay";
+    frame.loading = "lazy";
+    // Every iframe needs an accessible name. The recovered track titles supply
+    // one without changing what is shown on the page.
+    frame.title = title ? `${title} by Steef on SoundCloud` : "SoundCloud player";
+    frame.src = src;
+
+    el.appendChild(frame);
+    return el;
+}
+
+const RENDERERS = {
+    card: renderCard,
+    masonry: renderMasonryItem,
+    music: renderMusicItem
+};
+
 // ========================================
-// Music Section
+// Filter Pills
 // ========================================
-function loadMusicSection() {
-    const container = document.getElementById("music-list");
-    if (!container) return;
+function setupFilters(sectionEl, rows, container, renderFn, initialCount) {
+    const controls = sectionEl.querySelector(".filter-controls");
+    if (!controls) return false;
 
-    const embedCodes = [
-        "<iframe width='100%' height='166' scrolling='no' frameborder='no' allow='autoplay' src='https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1603484769&color=%2332c0c2&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false'></iframe>",
-        "<iframe width='100%' height='166' scrolling='no' frameborder='no' allow='autoplay' src='https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1590536087&color=%2332c0c2&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false'></iframe>",
-        "<iframe width='100%' height='166' scrolling='no' frameborder='no' allow='autoplay' src='https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1572008146&color=%2332c0c2&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false'></iframe>",
-        "<iframe width='100%' height='166' scrolling='no' frameborder='no' allow='autoplay' src='https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1521350047&color=%2332c0c2&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false'></iframe>",
-        "<iframe width='100%' height='166' scrolling='no' frameborder='no' allow='autoplay' src='https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1445866849&color=%2332c0c2&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false'></iframe>",
-        "<iframe width='100%' height='166' scrolling='no' frameborder='no' allow='autoplay' src='https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1404946300&color=%2332c0c2&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false'></iframe>",
-        "<iframe width='100%' height='166' scrolling='no' frameborder='no' allow='autoplay' src='https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1404946312&color=%2332c0c2&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false'></iframe>",
-        "<iframe width='100%' height='166' scrolling='no' frameborder='no' allow='autoplay' src='https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1404946267&color=%2332c0c2&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false'></iframe>"
-    ];
-
-    const limit = INITIAL_VISIBLE_MUSIC;
-    const section = container.closest(".portfolio-section");
-
-    embedCodes.forEach((embedHtml, i) => {
-        const item = document.createElement("div");
-        item.classList.add("music-item");
-        item.style.transitionDelay = `${Math.min(i, limit - 1) * 40}ms`;
-        item.innerHTML = embedHtml;
-        if (i >= limit) item.classList.add("hidden-item");
-        container.appendChild(item);
-    });
-
-    if (embedCodes.length > limit && section) {
-        const btn = document.createElement("button");
-        btn.classList.add("view-more-btn");
-        btn.textContent = `View more (${embedCodes.length - limit})`;
-        btn.addEventListener("click", () => {
-            container.querySelectorAll(".hidden-item").forEach((el, i) => {
-                el.style.transitionDelay = `${i * 40}ms`;
-                el.classList.remove("hidden-item");
-            });
-            observeElements(container.querySelectorAll(".music-item:not(.visible)"));
-            btn.remove();
-        });
-        container.after(btn);
+    const tags = [...new Set(rows.map(r => val(r, "tag")).filter(Boolean))];
+    // One tag filters nothing; drawing a single pill beside "All" would be noise.
+    if (tags.length < 2) {
+        controls.innerHTML = "";
+        return false;
     }
 
-    observeElements(container.querySelectorAll(".music-item:not(.hidden-item)"));
+    controls.innerHTML = "";
+    ["All", ...tags].forEach(tag => {
+        const pill = document.createElement("button");
+        pill.textContent = tag;
+        pill.dataset.category = tag;
+        pill.classList.add("filter-pill");
+        if (tag === "All") pill.classList.add("active");
+
+        pill.addEventListener("click", () => {
+            controls.querySelectorAll(".filter-pill").forEach(b => b.classList.remove("active"));
+            pill.classList.add("active");
+            const filtered = tag === "All" ? rows : rows.filter(r => val(r, "tag") === tag);
+            renderItems(filtered, container, renderFn, initialCount);
+        });
+
+        controls.appendChild(pill);
+    });
+
+    return true;
 }
 
 // ========================================
-// Photography Section
+// Load and render everything
 // ========================================
-function loadPhotographySection() {
-    const imageLinks = [
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/hawk.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/snow2.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/dandeacon.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/pier.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/octopusproject.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/hummingbird.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/gecko.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/highline.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/hiphop.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/hiphop1.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/howardbeach.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/italy.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/seanbellprotest.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/shore.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/snow.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/snow3.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/stormking.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/stormking1.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/flood.jpg",
-        "https://s3.us-east-2.amazonaws.com/www.sstirling.com/photo/stthomas.jpg"
-    ];
-
-    const container = document.getElementById("photography-grid");
-    const section = container.closest(".portfolio-section");
-    const limit = INITIAL_VISIBLE;
-
-    imageLinks.forEach((link, i) => {
-        const item = document.createElement("div");
-        item.classList.add("masonry-item");
-        item.style.transitionDelay = `${Math.min(i, limit - 1) * 40}ms`;
-
-        const img = document.createElement("img");
-        img.src = link;
-        img.alt = "Photography";
-        img.loading = "lazy";
-
-        item.appendChild(img);
-        if (i >= limit) item.classList.add("hidden-item");
-        container.appendChild(item);
-    });
-
-    if (imageLinks.length > limit && section) {
-        const btn = document.createElement("button");
-        btn.classList.add("view-more-btn");
-        btn.textContent = `View more (${imageLinks.length - limit})`;
-        btn.addEventListener("click", () => {
-            container.querySelectorAll(".hidden-item").forEach((el, i) => {
-                el.style.transitionDelay = `${i * 40}ms`;
-                el.classList.remove("hidden-item");
-            });
-            observeElements(container.querySelectorAll(".masonry-item:not(.visible)"));
-            btn.remove();
-        });
-        container.after(btn);
+async function loadPortfolio() {
+    let csvText;
+    try {
+        const response = await fetch(DATA_SOURCE);
+        if (!response.ok) return;
+        csvText = await response.text();
+    } catch (err) {
+        return;
     }
 
-    observeElements(container.querySelectorAll(".masonry-item:not(.hidden-item)"));
+    Papa.parse(csvText, {
+        header: true,
+        skipEmptyLines: true,
+        complete: function (results) {
+            // Group once; row order within a section is preserved from the file.
+            const bySection = {};
+            results.data.forEach(row => {
+                const name = val(row, "section");
+                if (!name) return;
+                (bySection[name] = bySection[name] || []).push(row);
+            });
+
+            Object.entries(SECTIONS).forEach(([name, config]) => {
+                const rows = bySection[name];
+                if (!rows || !rows.length) return;
+
+                const container = document.querySelector(config.container);
+                if (!container) return;
+
+                const renderFn = RENDERERS[config.layout];
+                const initialCount = config.layout === "music"
+                    ? INITIAL_VISIBLE_MUSIC
+                    : INITIAL_VISIBLE;
+
+                if (config.filters) {
+                    const sectionEl = container.closest(".portfolio-section");
+                    if (sectionEl) {
+                        setupFilters(sectionEl, rows, container, renderFn, initialCount);
+                    }
+                }
+
+                renderItems(rows, container, renderFn, initialCount);
+            });
+        }
+    });
 }
 
 // ========================================
@@ -458,17 +394,7 @@ function initialize() {
     setupBackToTop();
     setupNavHighlighting();
 
-    ensurePapaParse(() => {
-        loadReportingSection();
-        loadEditingSection();
-        loadProjectsSection();
-        loadArtSection();
-        loadGraphicsSection();
-    });
-
-    // These don't need PapaParse
-    loadMusicSection();
-    loadPhotographySection();
+    ensurePapaParse(loadPortfolio);
 }
 
 document.addEventListener("DOMContentLoaded", initialize);

@@ -4,9 +4,9 @@
 // Every section reads from one file. A row's "section" column decides where it
 // renders; see README.md for the schema. Adding an entry anywhere on the site is
 // a single append to this file.
-// Root-relative, like every other path in this project: a relative path would
-// resolve against the current folder and break for any page outside the root,
-// such as the layout previews in /preview/.
+// Root-relative, like every other path in this project. A relative path
+// resolves against the current folder, so it would break for any page served
+// from a subdirectory rather than the site root.
 const DATA_SOURCE = "/data/portfolio.csv";
 
 // How each section is laid out and where it mounts.

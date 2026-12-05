@@ -36,7 +36,11 @@
 }
 
 .portfolio-section h2 {
-    font-size: 1.75rem;
+    /* Large enough to outrank a featured headline and a wall of images: about
+       40px at the top of the scale, against 25px for a lead title and 16px for
+       a card title. Three clearly separated steps. */
+    font-size: clamp(1.9rem, 3.2vw, 2.5rem);
+    line-height: 1.1;
     /* The live rule puts a 2px rule under every heading. A hairline reads as
        a division of content; 2px reads as decoration. */
     border-bottom: 1px solid var(--border);

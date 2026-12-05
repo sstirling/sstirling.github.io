@@ -253,7 +253,15 @@ nav.scrolled {
     box-shadow: var(--shadow-hover);
 }
 
-.card > img {
+/* /assets/ images are wrapped in <picture> so a WebP source can be offered,
+   which makes the image a grandchild. display: contents removes the wrapper
+   from layout entirely, so a wrapped image boxes exactly like a bare one. */
+.card > picture {
+    display: contents;
+}
+
+.card > img,
+.card > picture > img {
     width: 100%;
     height: 140px;
     object-fit: cover;
@@ -590,7 +598,8 @@ footer p {
         gap: 0.75rem;
     }
 
-    .card > img {
+    .card > img,
+    .card > picture > img {
         height: 100px;
     }
 

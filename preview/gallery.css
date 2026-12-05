@@ -1,0 +1,368 @@
+/* ============================================================
+   Gallery layout — preview override
+   ============================================================
+
+   Loaded AFTER styles.css. Everything here is an override.
+
+   The idea, taken literally: a dark wall with the work hung on it. Stephen's
+   maps and photographs are saturated; on white they compete with white, and
+   the purple chrome competes with them. On a dark ground the only lit things
+   on screen are his images.
+
+   Many of the charts have white backgrounds. Rather than fight that with
+   tinting — which would misrepresent the graphics — they are left to read as
+   lit prints on a dark wall. That is the whole concept, not a compromise.
+
+   The measured problem this also solves: images were drawn at 242x140 while
+   being natively 856-1630px wide. Here they get room.
+   ============================================================ */
+
+/* ----------------------------------------------------------
+   The wall
+   ----------------------------------------------------------
+   #17141c is a desaturated, darkened relative of Stephen's own #6a0dad
+   (hue ~274), so the ground is related to the brand rather than a generic
+   near-black. Pure #000 would crush the dark photographs.
+
+   Flipping the custom properties does most of the work, because styles.css
+   already routes nearly every colour through them.
+   ---------------------------------------------------------- */
+
+:root {
+    --wall: #17141c;
+    --wall-raised: #211d29;
+
+    --text: #ece9f0;          /* near-white, faint violet cast */
+    --muted: #aaa2bb;         /* checked against the wall, not against white */
+
+    /* #6a0dad is unreadable on a dark ground — roughly 2:1. These are the
+       same hue lifted into a range that works on the wall. */
+    --purple: #c3a0ff;
+    --purple-dark: #dac8ff;
+    --purple-light: #2a2238;
+
+    --border: rgba(255, 255, 255, 0.14);
+    --shadow: none;
+    --shadow-hover: none;
+}
+
+body {
+    background: var(--wall);
+}
+
+/* styles.css builds the footer from var(--text), which is now near-white.
+   It needs its own value on a dark page. */
+footer {
+    background: var(--wall-raised);
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+}
+
+nav {
+    background: rgba(23, 20, 28, 0.82);
+    border-bottom: 1px solid var(--border);
+}
+
+/* ----------------------------------------------------------
+   Type
+   ----------------------------------------------------------
+   Same reasoning as the editorial preview: three families on the live page,
+   Prompt loaded with 18 variants and used once. Prompt becomes the display
+   face; system-ui is dropped from the UI rules.
+   ---------------------------------------------------------- */
+
+.bio-section h1,
+.portfolio-section h2 {
+    font-family: 'Prompt', sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+.filter-pill,
+.view-more-btn,
+.resume-btn,
+.view-all-link,
+#back-to-top {
+    font-family: 'Palanquin', sans-serif;
+}
+
+/* A gallery labels its rooms quietly. The heading steps back and the hairline
+   does the dividing. */
+.portfolio-section h2 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.75rem;
+    margin-bottom: 2rem;
+}
+
+.portfolio-section {
+    margin-bottom: 5rem;        /* more air between rooms */
+}
+
+/* ----------------------------------------------------------
+   The grid
+   ---------------------------------------------------------- */
+
+.card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 2.5rem 1.75rem;        /* generous, so works do not crowd each other */
+}
+
+/* ----------------------------------------------------------
+   Works on the wall
+   ----------------------------------------------------------
+   No card, no border, no shadow. The image is the object; everything else is
+   a caption. The letterbox is transparent, so each graphic keeps its own
+   silhouette against the wall instead of sitting in a uniform grey box.
+   ---------------------------------------------------------- */
+
+.card {
+    background: none;
+    border: none;
+    border-radius: 0;
+    overflow: visible;
+}
+
+.card > picture {
+    display: contents;
+}
+
+.card > img,
+.card > picture > img {
+    height: auto;
+    aspect-ratio: 16 / 10;
+    object-fit: contain;
+    object-position: center bottom;
+    background: none;
+    border-radius: 2px;
+}
+
+.card:hover {
+    transform: none;
+    box-shadow: none;
+}
+
+/* ----------------------------------------------------------
+   Captions
+   ----------------------------------------------------------
+   Gallery captions are small and set below the work, not competing with it.
+   ---------------------------------------------------------- */
+
+.card-body {
+    padding: 0.85rem 0 0;
+    border-top: 1px solid var(--border);
+    margin-top: 0.85rem;
+}
+
+.card-body h3 {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--text);
+    margin-bottom: 0.3rem;
+}
+
+.card-body p {
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: var(--muted);
+}
+
+.card-body .award-text {
+    font-size: 0.75rem;
+    color: var(--muted);
+}
+
+.card-body a {
+    font-size: 0.8125rem;
+    color: var(--purple);
+}
+
+.card:hover h3 {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+/* ----------------------------------------------------------
+   The featured work
+   ----------------------------------------------------------
+   One piece per room hung large, with the caption beneath rather than beside
+   it — a wall label, not a headline. This is where the pinning pays off: the
+   featured work is whatever is curated to the top.
+
+   :first-child is reliable here. renderItems() rebuilds the container on
+   every filter change, and hidden-item is only applied from index 4 onward,
+   so the first child is always the first visible item.
+   ---------------------------------------------------------- */
+
+.card-grid > .card:first-child {
+    grid-column: 1 / -1;
+    margin-bottom: 1.5rem;
+}
+
+.card-grid > .card:first-child > img,
+.card-grid > .card:first-child > picture > img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: auto;          /* show the graphic whole, at its own shape */
+    max-height: 62vh;            /* but never taller than the screen */
+    object-fit: contain;
+    object-position: left center;
+    border-radius: 2px;
+}
+
+.card-grid > .card:first-child .card-body {
+    max-width: 62ch;             /* a wall label, not a full-width paragraph */
+}
+
+.card-grid > .card:first-child .card-body h3 {
+    font-size: 1.375rem;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    margin-bottom: 0.4rem;
+}
+
+.card-grid > .card:first-child .card-body p {
+    font-size: 0.9375rem;
+}
+
+.card-grid > .card:first-child .card-body a {
+    font-size: 0.875rem;
+}
+
+/* ----------------------------------------------------------
+   Pills, buttons
+   ---------------------------------------------------------- */
+
+.filter-pill {
+    background: none;
+    border-color: var(--border);
+    color: var(--muted);
+    font-size: 0.8125rem;
+    padding: 0.35rem 0.85rem;
+}
+
+.filter-pill:hover {
+    background: none;
+    border-color: var(--muted);
+    color: var(--text);
+}
+
+.filter-pill.active {
+    background: var(--purple);
+    border-color: var(--purple);
+    color: var(--wall);          /* dark text on the light violet */
+}
+
+.view-more-btn {
+    color: var(--purple);
+    border-color: var(--border);
+}
+
+.view-more-btn:hover {
+    background: var(--purple);
+    border-color: var(--purple);
+    color: var(--wall);
+}
+
+.resume-btn,
+#back-to-top {
+    background: var(--purple);
+    color: var(--wall);
+}
+
+.resume-btn:hover {
+    background: var(--purple-dark);
+    color: var(--wall);
+}
+
+/* ----------------------------------------------------------
+   Masonry: art and photography
+   ----------------------------------------------------------
+   These already worked on white and work better here — a dark ground is what
+   photographs are usually hung against.
+   ---------------------------------------------------------- */
+
+.masonry-grid {
+    column-gap: 1.75rem;
+}
+
+.masonry-item img {
+    border-radius: 2px;
+}
+
+/* ----------------------------------------------------------
+   The banner
+   ----------------------------------------------------------
+   The hero is a dark black-and-white photograph, so it meets the wall without
+   a seam. A hairline keeps the nav from floating.
+   ---------------------------------------------------------- */
+
+header {
+    background: var(--wall);
+}
+
+/* ----------------------------------------------------------
+   Keyboard focus
+   ---------------------------------------------------------- */
+
+a:focus-visible,
+button:focus-visible,
+.filter-pill:focus-visible,
+.view-more-btn:focus-visible,
+.resume-btn:focus-visible {
+    outline: 2px solid var(--purple);
+    outline-offset: 3px;
+    border-radius: 3px;
+}
+
+/* ----------------------------------------------------------
+   Responsive
+   ---------------------------------------------------------- */
+
+@media (max-width: 900px) {
+    .card-grid > .card:first-child > img,
+    .card-grid > .card:first-child > picture > img {
+        max-height: 48vh;
+    }
+}
+
+@media (max-width: 520px) {
+    .card-grid {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+    }
+
+    .card > img,
+    .card > picture > img {
+        height: auto;
+        aspect-ratio: 16 / 10;
+    }
+
+    .portfolio-section h2 {
+        font-size: 1.3rem;
+    }
+
+    .card-grid > .card:first-child .card-body h3 {
+        font-size: 1.15rem;
+    }
+}
+
+/* ----------------------------------------------------------
+   Respect a reduced-motion preference
+   ---------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+    .card,
+    .card.visible,
+    .masonry-item,
+    .music-item {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
+
+    html { scroll-behavior: auto; }
+}

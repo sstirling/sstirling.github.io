@@ -1,0 +1,339 @@
+/* ============================================================
+   Editorial layout — preview override
+   ============================================================
+
+   Loaded AFTER styles.css. Everything here is an override; nothing is
+   duplicated. If a rule is not in this file, the preview and the live site
+   are identical by construction.
+
+   The guiding idea: the work supplies the colour, the page supplies the
+   quiet. The live page spends purple on pills, borders, buttons and every
+   link, which competes with the maps and charts those cards contain. Here
+   the chrome goes near-neutral so the only saturated thing on screen is
+   Stephen's own work.
+
+   The measured problem this solves: card images were displayed at 242x140
+   while being natively 856-1630px wide, a 3.5-6.7x downscale. The charts
+   were unreadable. No new assets are needed to fix that — only room.
+   ============================================================ */
+
+/* ----------------------------------------------------------
+   Type roles
+   ----------------------------------------------------------
+   Live page runs three families: Palanquin, Prompt, and system-ui in five
+   rules. Prompt is requested with 18 weight/italic variants and used once.
+   Here Prompt earns its place as the display face and system-ui is dropped,
+   so the pairing is deliberate rather than accidental.
+
+   Scale is a 1.25 major third off a 1rem base: 0.8 / 1 / 1.25 / 1.563.
+   ---------------------------------------------------------- */
+
+.bio-section h1,
+.portfolio-section h2 {
+    font-family: 'Prompt', sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+.portfolio-section h2 {
+    font-size: 1.75rem;
+    /* The live rule puts a 2px rule under every heading. A hairline reads as
+       a division of content; 2px reads as decoration. */
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.6rem;
+    margin-bottom: 1.75rem;
+}
+
+/* system-ui appears in the pills, view-more, resume and back-to-top rules on
+   the live page. One family for UI, matching the body. */
+.filter-pill,
+.view-more-btn,
+.resume-btn,
+.view-all-link,
+#back-to-top {
+    font-family: 'Palanquin', sans-serif;
+}
+
+/* ----------------------------------------------------------
+   Grid: 3-up instead of 4-up
+   ----------------------------------------------------------
+   220px minimum gave four ~244px columns at the 1100px container. 300px
+   gives three at ~340px — a 40% gain in linear size, so roughly double the
+   area for the same images.
+   ---------------------------------------------------------- */
+
+.card-grid {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 1.75rem 1.5rem;
+}
+
+/* ----------------------------------------------------------
+   Cards: remove the chrome, keep the work
+   ---------------------------------------------------------- */
+
+.card {
+    border: none;
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+}
+
+/* The image carries the card now, so it keeps the rounded corner.
+
+   object-fit: contain, not cover. These are charts and maps: their titles,
+   legends and source lines live at the edges, and the live site's fixed
+   140px crop decapitates them. A tidy grid is not worth hiding the part of
+   a graphic that says what it shows. The tint fills the letterbox and also
+   holds the space while a lazy image loads. */
+.card > img,
+.card > picture > img {
+    height: auto;
+    aspect-ratio: 16 / 10;
+    object-fit: contain;
+    border-radius: 10px;
+    background: #f4f4f5;
+}
+
+.card-body {
+    padding: 0.7rem 0 0;
+}
+
+.card-body h3 {
+    font-size: 1rem;
+    line-height: 1.3;
+    margin-bottom: 0.35rem;
+}
+
+.card-body p {
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.card-body .award-text {
+    font-size: 0.8125rem;
+}
+
+.card-body a {
+    font-size: 0.875rem;
+}
+
+/* No border means a lift and a shadow have nothing to lift. The affordance
+   moves to the title, which is also where the pointer is heading. */
+.card:hover {
+    transform: none;
+    box-shadow: none;
+}
+
+.card:hover h3 {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+/* <picture> would otherwise become the grid item and the image inside it
+   would size to the picture rather than the column. display: contents takes
+   the wrapper out of the layout entirely. */
+.card > picture {
+    display: contents;
+}
+
+/* ----------------------------------------------------------
+   The lead card
+   ----------------------------------------------------------
+   One bold move per page. The first card of a section runs the full width
+   with its image at a size where a chart is actually legible.
+
+   :first-child is safe here. renderItems() rebuilds the container on every
+   filter change, and hidden-item is only ever applied from index 4 onward,
+   so the first child is always the first VISIBLE item — and with pinning,
+   always the curated lead.
+
+   Scoped to the three sections whose rows carry a description. Graphics
+   rows have only a title, so a full-width lead there would be a large image
+   beside an empty column; that section gets the wider grid instead.
+   ---------------------------------------------------------- */
+
+#reporting .card-grid > .card:first-child,
+#editing   .card-grid > .card:first-child,
+#projects  .card-grid > .card:first-child {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 2rem;
+    align-items: center;
+    margin-bottom: 0.5rem;
+}
+
+/* The lead shows the graphic whole, at its own proportions — no forced ratio,
+   so nothing is cropped and nothing is letterboxed. This is the one image on
+   the page big enough to actually read, so it should be the real thing. */
+#reporting .card-grid > .card:first-child > :is(img, picture) > img,
+#editing   .card-grid > .card:first-child > :is(img, picture) > img,
+#projects  .card-grid > .card:first-child > :is(img, picture) > img,
+#reporting .card-grid > .card:first-child > img,
+#editing   .card-grid > .card:first-child > img,
+#projects  .card-grid > .card:first-child > img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: auto;
+    object-fit: contain;
+    background: none;
+}
+
+#reporting .card-grid > .card:first-child .card-body,
+#editing   .card-grid > .card:first-child .card-body,
+#projects  .card-grid > .card:first-child .card-body {
+    padding: 0;
+}
+
+/* Not every row has a description: all 70 graphics rows lack one, and so does
+   one editing row, which happens to be the current lead. Without this, the
+   title is left stranded in a half-empty column. Give the image the space
+   instead — a wide image with a tight headline is still a lead.
+
+   :has() is the test for "this row has a description"; .award-text is excluded
+   because an award line is not body copy. Browsers without :has() simply keep
+   the balanced two-column rule above, which is a reasonable fallback. */
+#reporting .card-grid > .card:first-child:not(:has(.card-body > p:not(.award-text))),
+#editing   .card-grid > .card:first-child:not(:has(.card-body > p:not(.award-text))),
+#projects  .card-grid > .card:first-child:not(:has(.card-body > p:not(.award-text))) {
+    grid-template-columns: 1.9fr 1fr;
+}
+
+#reporting .card-grid > .card:first-child .card-body h3,
+#editing   .card-grid > .card:first-child .card-body h3,
+#projects  .card-grid > .card:first-child .card-body h3 {
+    font-size: 1.563rem;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    margin-bottom: 0.6rem;
+}
+
+#reporting .card-grid > .card:first-child .card-body p,
+#editing   .card-grid > .card:first-child .card-body p,
+#projects  .card-grid > .card:first-child .card-body p {
+    font-size: 1rem;
+    line-height: 1.55;
+    max-width: 48ch;        /* keeps the measure readable in a wide column */
+    margin-bottom: 0.6rem;
+}
+
+#reporting .card-grid > .card:first-child .card-body a,
+#editing   .card-grid > .card:first-child .card-body a,
+#projects  .card-grid > .card:first-child .card-body a {
+    font-size: 0.9375rem;
+}
+
+/* ----------------------------------------------------------
+   Filter pills, quieter
+   ---------------------------------------------------------- */
+
+.filter-pill {
+    border-color: var(--border);
+    color: var(--text);
+    font-size: 0.8125rem;
+    padding: 0.35rem 0.85rem;
+}
+
+.filter-pill:hover {
+    border-color: var(--muted);
+    background: none;
+    color: var(--text);
+}
+
+.filter-pill.active {
+    background: var(--purple);
+    border-color: var(--purple);
+    color: #fff;
+}
+
+/* ----------------------------------------------------------
+   Keyboard focus
+   ----------------------------------------------------------
+   The live page relies on the browser default, a 1px blue ring. This is the
+   same idea in the site's own colour and with room around it, so it reads as
+   deliberate. :focus-visible, so a mouse click does not draw a ring.
+   ---------------------------------------------------------- */
+
+a:focus-visible,
+button:focus-visible,
+.filter-pill:focus-visible,
+.view-more-btn:focus-visible,
+.resume-btn:focus-visible {
+    outline: 2px solid var(--purple);
+    outline-offset: 3px;
+    border-radius: 3px;
+}
+
+/* ----------------------------------------------------------
+   Masonry sections already do the right thing — just a little more air
+   ---------------------------------------------------------- */
+
+.masonry-grid {
+    column-gap: 1.5rem;
+}
+
+/* ----------------------------------------------------------
+   Responsive
+   ----------------------------------------------------------
+   The live page goes 2-up with 100px-tall images below 520px, which at
+   320px leaves ~140px-wide cards. Single column instead: one legible image
+   beats two unreadable ones.
+   ---------------------------------------------------------- */
+
+@media (max-width: 900px) {
+    #reporting .card-grid > .card:first-child,
+    #editing   .card-grid > .card:first-child,
+    #projects  .card-grid > .card:first-child {
+        grid-template-columns: 1fr;
+        gap: 0.7rem;
+    }
+
+    #reporting .card-grid > .card:first-child > img,
+    #editing   .card-grid > .card:first-child > img,
+    #projects  .card-grid > .card:first-child > img {
+        aspect-ratio: 16 / 9;
+    }
+}
+
+@media (max-width: 520px) {
+    .card-grid {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+    }
+
+    .card > img,
+    .card > picture > img {
+        height: auto;
+        aspect-ratio: 16 / 10;
+    }
+
+    .portfolio-section h2 {
+        font-size: 1.5rem;
+    }
+
+    #reporting .card-grid > .card:first-child .card-body h3,
+    #editing   .card-grid > .card:first-child .card-body h3,
+    #projects  .card-grid > .card:first-child .card-body h3 {
+        font-size: 1.25rem;
+    }
+}
+
+/* ----------------------------------------------------------
+   Respect a reduced-motion preference
+   ----------------------------------------------------------
+   styles.css fades and slides every card in on scroll. The .visible class
+   still arrives; only the animation is removed, so nothing stays hidden.
+   ---------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+    .card,
+    .card.visible,
+    .masonry-item,
+    .music-item {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
+
+    html { scroll-behavior: auto; }
+}

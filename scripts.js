@@ -4,7 +4,10 @@
 // Every section reads from one file. A row's "section" column decides where it
 // renders; see README.md for the schema. Adding an entry anywhere on the site is
 // a single append to this file.
-const DATA_SOURCE = "data/portfolio.csv";
+// Root-relative, like every other path in this project: a relative path would
+// resolve against the current folder and break for any page outside the root,
+// such as the layout previews in /preview/.
+const DATA_SOURCE = "/data/portfolio.csv";
 
 // How each section is laid out and where it mounts.
 //
@@ -28,7 +31,11 @@ const INITIAL_VISIBLE = 4;
 const INITIAL_VISIBLE_MUSIC = 4;
 
 // Rendered beside a PDF link in the reporting cards.
-const PDF_ICON = "https://portfolio-2025.s3.us-east-2.amazonaws.com/reporting/pdfs/pdf.png";
+const PDF_ICON =
+    '<svg class="pdf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ' +
+    'focusable="false"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>' +
+    '<polyline points="14 2 14 8 20 8"/></svg>';
 
 // ========================================
 // PapaParse Loader
@@ -178,6 +185,22 @@ function renderItems(data, container, renderFn, initialCount) {
 // ========================================
 
 // Card layout: reporting, editing, graphics, projects.
+// Images under /assets/ have a WebP sibling built by scripts/optimize_images.sh
+// — 25.9MB of PNG and JPG down to 2.1MB. Serve that where it exists, with the
+// original as the fallback, so a browser without WebP still gets a picture.
+//
+// Only /assets/ paths. The ~67 images in the separate `graphics` repo and the
+// ~74 on S3 and googleusercontent have no sibling .webp, and a <source>
+// pointing at a missing file renders nothing at all rather than falling back.
+// optimize_images.sh fails if any referenced /assets/ image lacks a .webp, so
+// this rule cannot quietly drift out of step with what is on disk.
+function imageMarkup(src, alt) {
+    const img = `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy">`;
+    if (!/^\/assets\/.+\.(png|jpe?g)$/i.test(src)) return img;
+    const webp = src.replace(/\.(png|jpe?g)$/i, ".webp");
+    return `<picture><source srcset="${esc(webp)}" type="image/webp">${img}</picture>`;
+}
+
 function renderCard(item) {
     const title = val(item, "title");
     const image = val(item, "image");
@@ -196,7 +219,7 @@ function renderCard(item) {
     let html = "";
 
     if (image) {
-        html += `<img src="${esc(image)}" alt="${esc(alt)}" loading="lazy">`;
+        html += imageMarkup(image, alt);
     }
 
     html += `<div class="card-body">`;
@@ -226,8 +249,12 @@ function renderCard(item) {
             html += `<a href="${esc(link)}" target="_blank">${esc(label)}</a>`;
         }
         if (pdf) {
-            html += `<a href="${esc(pdf)}" target="_blank" download>` +
-                    `<img src="${PDF_ICON}" alt="Download PDF" class="pdf-icon"></a>`;
+            // Inline SVG rather than the old 1024x1171 PNG fetched from S3 and
+            // drawn at 14x14. No request, no pixelation, and currentColor means
+            // it picks up the link colour. The label lives on the link, so the
+            // icon itself is hidden from assistive tech.
+            html += `<a href="${esc(pdf)}" target="_blank" download aria-label="Download PDF">` +
+                    PDF_ICON + `</a>`;
         }
         html += `</div>`;
     }

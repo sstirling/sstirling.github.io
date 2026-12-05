@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex">
+<!-- A cached older copy of this page silently dropped a newly added CSV column
+     on 2026-12-05. This tool rewrites the whole data file, so serving a stale
+     version of it is destructive. Never cache it. -->
+<meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
 <title>Add a portfolio entry</title>
 
 <!-- The real site stylesheet, so the preview below is the actual card, not an
@@ -118,6 +123,7 @@
     <div class="actions">
         <button id="download-btn" class="primary">Download portfolio.csv</button>
     </div>
+    <div id="save-msg"></div>
     <p class="preview-note" style="margin-top:0.75rem;margin-bottom:0">
         Replace <code>data/portfolio.csv</code> with the downloaded file, then commit.
     </p>
@@ -225,6 +231,10 @@ const DEFAULT_LABEL = { reporting: "Read More", editing: "Read More",
                         graphics: "Learn More", projects: "Learn More" };
 
 let rows = null;          // the whole file, in order
+let fileFields = null;    // the loaded file's own column order
+let loadedRaw = null;     // exact text loaded, for the staleness check below
+let loadedOrigin = null;
+let overrideStale = false;
 let added = [];           // entries added this session, for the summary
 
 const $ = s => document.querySelector(s);
@@ -248,12 +258,29 @@ function adopt(text, origin) {
             `Is it the unified <code>data/portfolio.csv</code>?`);
         return;
     }
+    // Keep the file's own column order and carry through any column this copy
+    // of the tool has never heard of. Writing back only the columns hardcoded in
+    // FIELDS is precisely how a cached older copy of this page erased the `pin`
+    // column: the file had 13, the stale tool knew 12, and the 13th vanished.
+    fileFields = header.slice();
+    FIELDS.forEach(f => { if (!fileFields.includes(f)) fileFields.push(f); });
+
     rows = parsed.data.map(r => {
         const out = {};
-        FIELDS.forEach(f => out[f] = (r[f] || "").trim());
+        fileFields.forEach(f => out[f] = (r[f] || "").trim());
         return out;
     });
-    message($("#load-msg"), "ok", `Loaded ${rows.length} entries from ${esc(origin)}.`);
+    loadedRaw = text;
+    loadedOrigin = origin;
+    overrideStale = false;
+
+    const unknown = header.filter(f => !FIELDS.includes(f));
+    message($("#load-msg"), "ok",
+        `Loaded ${rows.length} entries from ${esc(origin)}.` +
+        (unknown.length
+            ? ` Carrying through ${unknown.length > 1 ? "columns" : "column"} ` +
+              `<code>${esc(unknown.join(", "))}</code>, which this tool does not manage.`
+            : ""));
     renderCounts();
     $("#form-panel").hidden = false;
     buildFields();
@@ -261,7 +288,7 @@ function adopt(text, origin) {
 
 $("#fetch-btn").addEventListener("click", async () => {
     try {
-        const res = await fetch("../data/portfolio.csv");
+        const res = await fetch("../data/portfolio.csv", { cache: "no-store" });
         if (!res.ok) throw new Error(res.status);
         adopt(await res.text(), "data/portfolio.csv");
     } catch (err) {
@@ -502,12 +529,36 @@ function renderQueue() {
             `<li><code>${esc(a.section)}</code> &mdash; ${esc(a.title || a.image)}</li>`).join("")}</ul>`;
 }
 
-$("#download-btn").addEventListener("click", () => {
+$("#download-btn").addEventListener("click", async () => {
+    // The file on disk can move underneath a tab that has been open a while:
+    // another download, a git pull, a hand edit. This tool writes the WHOLE
+    // file, so saving a stale snapshot silently reverts everything that changed
+    // in the meantime. Re-read and compare before writing.
+    if (!overrideStale && loadedRaw !== null && loadedOrigin === "data/portfolio.csv") {
+        let current = null;
+        try {
+            const res = await fetch("../data/portfolio.csv", { cache: "no-store" });
+            if (res.ok) current = await res.text();
+        } catch (err) { /* no server to compare against; nothing we can check */ }
+
+        if (current !== null && current.trim() !== loadedRaw.trim()) {
+            overrideStale = true;
+            message($("#save-msg"), "err",
+                "<strong>data/portfolio.csv has changed since you loaded it.</strong> " +
+                "Saving this copy would overwrite those changes. Reload this page and " +
+                `re-add your ${added.length} ${added.length === 1 ? "entry" : "entries"}, ` +
+                "or click Download again to overwrite anyway.");
+            return;
+        }
+    }
+    message($("#save-msg"), "", "");
+
     // Trailing CRLF, not LF: Python's csv writer terminates every record with
     // CRLF, so matching it keeps a download byte-identical to the file except
     // for the rows actually added. Otherwise every save would show the last
     // line as changed.
-    const csv = Papa.unparse({ fields: FIELDS, data: rows.map(r => FIELDS.map(f => r[f] || "")) });
+    const cols = fileFields || FIELDS;
+    const csv = Papa.unparse({ fields: cols, data: rows.map(r => cols.map(r2 => r[r2] || "")) });
     const blob = new Blob([csv + "\r\n"], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);

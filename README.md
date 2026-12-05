@@ -63,6 +63,30 @@ anything to the server, it just hands you an updated CSV.
 The download is byte-identical to the current file apart from the rows you added,
 so the diff is one line per entry.
 
+### One thing to understand about the form
+
+**It rewrites the whole file**, not just your new rows. It loads a snapshot into
+the browser, adds to it, and hands the entire thing back. So if `portfolio.csv`
+changes on disk while that tab sits open — a git pull, a hand edit, a second
+download — saving the older snapshot reverts everything that changed.
+
+This happened on 2026-12-05: a tab holding a pre-`pin` snapshot was saved and
+silently erased the `pin` column and a section reorder. Three guards now exist:
+
+- The page is marked **no-store**, so the browser cannot serve a stale copy of
+  the tool itself. A cached older copy was the root cause — its `FIELDS` list
+  predated `pin`, so writing 12 columns looked correct to it.
+- The CSV is fetched with `cache: "no-store"`, so **Load** always reads what is
+  actually on disk.
+- **Download re-reads the file first.** If it changed since you loaded it, the
+  download is refused with an explanation; clicking again overrides.
+
+The tool also carries through any column it does not recognise, rather than
+dropping it, so a future schema addition cannot be erased by an older copy of
+the form.
+
+If you ever suspect you are on a stale copy, hard-reload (Cmd-Shift-R).
+
 ### By hand
 
 Append a row to `data/portfolio.csv` and set `section`. Mind two things: paths must

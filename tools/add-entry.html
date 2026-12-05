@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Add a portfolio entry</title>
+
+<!-- The real site stylesheet, so the preview below is the actual card, not an
+     approximation of it. Everything else on this page is styled inline. -->
+<link rel="stylesheet" href="../styles.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Palanquin:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+    body { background: #fafafa; padding: 0 0 4rem; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 2rem 1.25rem; }
+    h1 { font-size: 1.6rem; margin: 0 0 0.35rem; }
+    .lede { color: var(--muted); margin: 0 0 2rem; max-width: 60ch; }
+
+    .panel {
+        background: #fff; border: 1px solid var(--border);
+        border-radius: var(--radius); padding: 1.25rem 1.5rem; margin-bottom: 1.25rem;
+    }
+    .panel h2 {
+        font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em;
+        color: var(--muted); margin: 0 0 1rem; font-weight: 700;
+    }
+
+    .cols { display: grid; grid-template-columns: 1fr 320px; gap: 1.25rem; align-items: start; }
+    @media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
+
+    label { display: block; margin-bottom: 0.9rem; }
+    label .name { display: block; font-size: 0.8rem; font-weight: 600; margin-bottom: 0.25rem; }
+    label .req { color: var(--purple); }
+    label .hint { display: block; font-size: 0.72rem; color: var(--muted); font-weight: 400; margin-top: 0.15rem; }
+
+    input[type=text], textarea, select {
+        width: 100%; padding: 0.5rem 0.6rem; font: inherit; font-size: 0.85rem;
+        border: 1px solid var(--border); border-radius: 8px; background: #fff; color: var(--text);
+    }
+    textarea { min-height: 68px; resize: vertical; }
+    input:focus, textarea:focus, select:focus { outline: 2px solid var(--purple-light); border-color: var(--purple); }
+
+    button {
+        font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+        border-radius: 8px; padding: 0.5rem 1rem; border: 1px solid var(--border); background: #fff;
+    }
+    button.primary { background: var(--purple); border-color: var(--purple); color: #fff; }
+    button.primary:disabled { opacity: 0.4; cursor: not-allowed; }
+    .actions { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-top: 0.5rem; }
+
+    .msg { padding: 0.6rem 0.8rem; border-radius: 8px; font-size: 0.82rem; margin-bottom: 0.9rem; }
+    .msg.err { background: #fde8e8; color: #8a1c1c; }
+    .msg.ok { background: #e7f6ec; color: #11602c; }
+    .msg.warn { background: #fff5e0; color: #7a4b00; }
+    .msg ul { margin: 0.4rem 0 0; padding-left: 1.1rem; }
+
+    .counts { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .counts span {
+        font-size: 0.72rem; background: var(--purple-light); color: var(--purple-dark);
+        padding: 0.15rem 0.5rem; border-radius: 999px; font-weight: 600;
+    }
+    .preview-note { font-size: 0.72rem; color: var(--muted); margin: 0 0 0.75rem; }
+    .queue { font-size: 0.82rem; margin: 0; padding-left: 1.1rem; }
+    .queue li { margin-bottom: 0.2rem; }
+    code { background: #f1f1f4; padding: 0.1rem 0.3rem; border-radius: 4px; font-size: 0.8em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Add a portfolio entry</h1>
+<p class="lede">
+    Fills in one row of <code>data/portfolio.csv</code>. Load the current file, pick a
+    section, fill the fields that section uses, check the preview, then download the
+    updated file and drop it back into <code>data/</code>.
+</p>
+
+<div class="panel">
+    <h2>1 &middot; Load the current file</h2>
+    <div class="actions">
+        <button id="fetch-btn" class="primary">Load from data/portfolio.csv</button>
+        <span style="font-size:0.8rem;color:var(--muted)">or</span>
+        <input type="file" id="file-input" accept=".csv">
+    </div>
+    <div id="load-msg"></div>
+    <div class="counts" id="counts"></div>
+</div>
+
+<div class="panel" id="form-panel" hidden>
+    <h2>2 &middot; The entry</h2>
+    <div class="cols">
+        <div>
+            <label>
+                <span class="name">Section <span class="req">*</span></span>
+                <select id="section"></select>
+            </label>
+            <div id="fields"></div>
+            <div id="form-msg"></div>
+            <div class="actions">
+                <button id="add-btn" class="primary">Add entry</button>
+                <button id="clear-btn">Clear fields</button>
+            </div>
+        </div>
+        <div>
+            <h2 style="margin-top:0">Preview</h2>
+            <p class="preview-note">Rendered with the live stylesheet.</p>
+            <div id="preview"></div>
+        </div>
+    </div>
+</div>
+
+<div class="panel" id="save-panel" hidden>
+    <h2>3 &middot; Save</h2>
+    <div id="queue-wrap"></div>
+    <div class="actions">
+        <button id="download-btn" class="primary">Download portfolio.csv</button>
+    </div>
+    <p class="preview-note" style="margin-top:0.75rem;margin-bottom:0">
+        Replace <code>data/portfolio.csv</code> with the downloaded file, then commit.
+    </p>
+</div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+<script>
+// The unified schema. Column order here is the column order written back out,
+// and must stay in step with scripts/migrate_to_unified.py.
+const FIELDS = ["section","title","description","image","alt","link","link_label",
+                "pdf","badge_text","badge_image","tag","slug"];
+
+// Which columns each section uses, in the order they should be asked for.
+// required: must be non-empty. Mirrors how scripts.js renders each layout, so
+// the form never offers a field the section cannot display.
+const SCHEMA = {
+    reporting: {
+        layout: "card",
+        fields: [
+            ["title", "Title", true],
+            ["description", "Description", false],
+            ["image", "Image", true, "Root-relative (/assets/x.png) or a full URL"],
+            ["alt", "Alt text", false, "Leave blank to fall back to the title"],
+            ["link", "Link", false],
+            ["link_label", "Link label", false, "Defaults to Read More"],
+            ["pdf", "PDF link", false],
+            ["badge_text", "Award text", false, "No trophy emoji; the badge image supplies that"],
+            ["badge_image", "Award badge image", false],
+            ["tag", "Category", false, "Drives the filter pills in this section"]
+        ]
+    },
+    editing: {
+        layout: "card",
+        fields: [
+            ["title", "Title", true],
+            ["description", "Description", false],
+            ["image", "Image", true],
+            ["alt", "Alt text", false, "Leave blank to fall back to the title"],
+            ["link", "Link", false],
+            ["link_label", "Link label", false, "Defaults to Read More"],
+            ["badge_text", "Award text", false, "No trophy emoji"],
+            ["badge_image", "Award badge image", false],
+            ["tag", "Category", false]
+        ]
+    },
+    graphics: {
+        layout: "card",
+        fields: [
+            ["title", "Title", true],
+            ["image", "Image", true],
+            ["alt", "Alt text", true, "Describe the graphic; this is what screen readers announce"],
+            ["link", "Link", false],
+            ["link_label", "Link label", false, "Defaults to Learn More"]
+        ]
+    },
+    projects: {
+        layout: "card",
+        fields: [
+            ["title", "Title", true],
+            ["description", "Description", false],
+            ["image", "Image", true],
+            ["alt", "Alt text", false],
+            ["link", "Link", false],
+            ["link_label", "Link label", false, "Defaults to Learn More"],
+            ["tag", "Category", false],
+            ["slug", "Slug", false, "Not displayed; kept for reference"]
+        ]
+    },
+    art: {
+        layout: "masonry",
+        fields: [
+            ["title", "Title", true, "Also used as the alt text unless you set one"],
+            ["image", "Image", true],
+            ["alt", "Alt text", false],
+            ["description", "Description", false, "Stored but not currently displayed"]
+        ]
+    },
+    music: {
+        layout: "music",
+        fields: [
+            ["title", "Track title", true, "Not shown on the page; used as the player's accessible name"],
+            ["link", "SoundCloud track", true, "Paste the embed code, the api.soundcloud.com URL, or just the numeric track ID"]
+        ]
+    },
+    photography: {
+        layout: "masonry",
+        fields: [
+            ["image", "Image", true, "Full URL"],
+            ["alt", "Alt text", true, "Describe what is in the frame"]
+        ]
+    }
+};
+
+const DEFAULT_LABEL = { reporting: "Read More", editing: "Read More",
+                        graphics: "Learn More", projects: "Learn More" };
+
+let rows = null;          // the whole file, in order
+let added = [];           // entries added this session, for the summary
+
+const $ = s => document.querySelector(s);
+const esc = v => String(v == null ? "" : v)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+
+function message(el, kind, html) {
+    el.innerHTML = html ? `<div class="msg ${kind}">${html}</div>` : "";
+}
+
+// ---------- load ----------
+
+function adopt(text, origin) {
+    const parsed = Papa.parse(text.trim(), { header: true, skipEmptyLines: true });
+    const header = parsed.meta.fields || [];
+    const missing = FIELDS.filter(f => !header.includes(f));
+    if (missing.length) {
+        message($("#load-msg"), "err",
+            `That file is missing expected columns: <code>${esc(missing.join(", "))}</code>. ` +
+            `Is it the unified <code>data/portfolio.csv</code>?`);
+        return;
+    }
+    rows = parsed.data.map(r => {
+        const out = {};
+        FIELDS.forEach(f => out[f] = (r[f] || "").trim());
+        return out;
+    });
+    message($("#load-msg"), "ok", `Loaded ${rows.length} entries from ${esc(origin)}.`);
+    renderCounts();
+    $("#form-panel").hidden = false;
+    buildFields();
+}
+
+$("#fetch-btn").addEventListener("click", async () => {
+    try {
+        const res = await fetch("../data/portfolio.csv");
+        if (!res.ok) throw new Error(res.status);
+        adopt(await res.text(), "data/portfolio.csv");
+    } catch (err) {
+        // Opening this page straight off disk (file://) blocks the fetch, which
+        // is expected rather than broken - the file picker covers that case.
+        message($("#load-msg"), "warn",
+            "Could not read the file directly. That is normal when this page is opened " +
+            "from disk rather than through a local server. Use the file picker instead.");
+    }
+});
+
+$("#file-input").addEventListener("change", e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => adopt(reader.result, file.name);
+    reader.readAsText(file);
+});
+
+function renderCounts() {
+    const tally = {};
+    rows.forEach(r => tally[r.section] = (tally[r.section] || 0) + 1);
+    $("#counts").innerHTML = Object.keys(SCHEMA)
+        .map(s => `<span>${esc(s)} ${tally[s] || 0}</span>`).join("");
+}
+
+// ---------- form ----------
+
+const sectionSel = $("#section");
+Object.keys(SCHEMA).forEach(s => {
+    const o = document.createElement("option");
+    o.value = s; o.textContent = s;
+    sectionSel.appendChild(o);
+});
+
+function buildFields() {
+    const spec = SCHEMA[sectionSel.value];
+    $("#fields").innerHTML = spec.fields.map(([key, label, required, hint]) => {
+        const multiline = key === "description" || key === "alt" || key === "badge_text";
+        const control = multiline
+            ? `<textarea data-key="${key}"></textarea>`
+            : `<input type="text" data-key="${key}">`;
+        return `<label>
+            <span class="name">${esc(label)}${required ? ' <span class="req">*</span>' : ""}</span>
+            ${control}
+            ${hint ? `<span class="hint">${esc(hint)}</span>` : ""}
+        </label>`;
+    }).join("");
+    $("#fields").querySelectorAll("[data-key]").forEach(el =>
+        el.addEventListener("input", renderPreview));
+    message($("#form-msg"), "", "");
+    renderPreview();
+}
+
+sectionSel.addEventListener("change", buildFields);
+$("#clear-btn").addEventListener("click", () => buildFields());
+
+function collect() {
+    const entry = {};
+    FIELDS.forEach(f => entry[f] = "");
+    entry.section = sectionSel.value;
+    $("#fields").querySelectorAll("[data-key]").forEach(el => {
+        entry[el.dataset.key] = el.value.trim();
+    });
+    if (entry.link && !entry.link_label && DEFAULT_LABEL[entry.section]) {
+        entry.link_label = DEFAULT_LABEL[entry.section];
+    }
+    if (entry.section === "music") {
+        entry.link = normalizeTrack(entry.link);
+        entry.link_label = "";
+    }
+    return entry;
+}
+
+// Accepts an embed snippet, an api.soundcloud.com URL, or a bare numeric ID and
+// reduces all three to the canonical track URL the renderer expects.
+function normalizeTrack(value) {
+    if (!value) return "";
+    const m = value.match(/tracks(?:%2F|\/)(\d+)/i) || value.match(/^\s*(\d+)\s*$/);
+    return m ? `https://api.soundcloud.com/tracks/${m[1]}` : value;
+}
+
+function validate(entry) {
+    const spec = SCHEMA[entry.section];
+    const errors = [], warnings = [];
+
+    spec.fields.forEach(([key, label, required]) => {
+        if (required && !entry[key]) errors.push(`${label} is required.`);
+    });
+
+    ["image", "badge_image"].forEach(key => {
+        const v = entry[key];
+        if (v && !/^(\/|https?:\/\/)/.test(v)) {
+            errors.push(`${key} must start with "/" or "http". Relative paths like ` +
+                        `"assets/x.png" resolve against the wrong place.`);
+        }
+    });
+
+    ["link", "pdf"].forEach(key => {
+        const v = entry[key];
+        if (v && !/^(\/|https?:\/\/|mailto:)/.test(v)) {
+            errors.push(`${key} must start with "/" or "http".`);
+        }
+    });
+
+    if (entry.section === "music" && entry.link &&
+        !/^https:\/\/api\.soundcloud\.com\/tracks\/\d+$/.test(entry.link)) {
+        errors.push("Could not find a numeric track ID. Paste the SoundCloud embed " +
+                    "code, the api.soundcloud.com URL, or the ID itself.");
+    }
+
+    if (entry.badge_text && /\u{1F3C6}/u.test(entry.badge_text)) {
+        warnings.push("Award text contains a trophy emoji. The badge image already " +
+                      "shows one, so this would render two.");
+    }
+
+    if (entry.image && rows.some(r => r.image && r.image === entry.image)) {
+        warnings.push("An entry already uses that image.");
+    }
+    if (entry.link && rows.some(r => r.link && r.link === entry.link)) {
+        warnings.push("An entry already uses that link.");
+    }
+    if (entry.alt && entry.title && entry.alt.trim() === entry.title.trim()) {
+        warnings.push("Alt text is identical to the title. Leaving alt blank has the " +
+                      "same effect and is one less thing to maintain.");
+    }
+
+    return { errors, warnings };
+}
+
+// ---------- preview ----------
+// A deliberately small copy of the renderers in scripts.js. Kept separate so this
+// tool stays a single self-contained file; if card markup changes there, change it
+// here too.
+function renderPreview() {
+    const entry = collect();
+    const host = $("#preview");
+    const layout = SCHEMA[entry.section].layout;
+
+    if (layout === "music") {
+        host.innerHTML = entry.link
+            ? `<div class="music-item visible"><iframe width="100%" height="166" scrolling="no"
+                 frameborder="no" allow="autoplay" title="${esc(entry.title)}"
+                 src="https://w.soundcloud.com/player/?url=${encodeURIComponent(entry.link)}&color=%2332c0c2&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false"></iframe></div>`
+            : `<p class="preview-note">Add a track to preview the player.</p>`;
+        return;
+    }
+
+    if (layout === "masonry") {
+        host.innerHTML = entry.image
+            ? `<div class="masonry-item visible"><img src="${esc(entry.image)}"
+                 alt="${esc(entry.alt || entry.title)}"></div>`
+            : `<p class="preview-note">Add an image to preview.</p>`;
+        return;
+    }
+
+    let html = "";
+    if (entry.image) html += `<img src="${esc(entry.image)}" alt="${esc(entry.alt || entry.title)}">`;
+    html += `<div class="card-body"><h3>${esc(entry.title)}</h3>`;
+    if (entry.description) html += `<p>${esc(entry.description)}</p>`;
+    if (entry.badge_text || entry.badge_image) {
+        html += `<p class="award-text">`;
+        if (entry.badge_image) html += `<img class="award-badge" src="${esc(entry.badge_image)}" alt="">`;
+        if (entry.badge_text) html += esc(entry.badge_text);
+        html += `</p>`;
+    }
+    if (entry.link || entry.pdf) {
+        html += `<div class="card-links">`;
+        if (entry.link) {
+            html += `<a href="${esc(entry.link)}" target="_blank">` +
+                    `${esc(entry.link_label || DEFAULT_LABEL[entry.section] || "Read More")}</a>`;
+        }
+        if (entry.pdf) {
+            html += `<a href="${esc(entry.pdf)}" target="_blank">` +
+                    `<img class="pdf-icon" alt="Download PDF" ` +
+                    `src="https://portfolio-2025.s3.us-east-2.amazonaws.com/reporting/pdfs/pdf.png"></a>`;
+        }
+        html += `</div>`;
+    }
+    html += `</div>`;
+
+    // .card starts at opacity 0 until .visible is added by the site's observer.
+    host.innerHTML = `<div class="card visible" style="max-width:280px">${html}</div>`;
+}
+
+// ---------- add + save ----------
+
+$("#add-btn").addEventListener("click", () => {
+    const entry = collect();
+    const { errors, warnings } = validate(entry);
+
+    if (errors.length) {
+        message($("#form-msg"), "err",
+            `<strong>Not added.</strong><ul>${errors.map(e => `<li>${esc(e)}</li>`).join("")}</ul>`);
+        return;
+    }
+
+    // Insert at the end of this section's run so the file stays grouped by
+    // section and the diff is a single added line.
+    let lastIndex = -1;
+    rows.forEach((r, i) => { if (r.section === entry.section) lastIndex = i; });
+    if (lastIndex === -1) rows.push(entry);
+    else rows.splice(lastIndex + 1, 0, entry);
+
+    added.push(entry);
+    renderCounts();
+    renderQueue();
+    $("#save-panel").hidden = false;
+
+    // Reset the inputs first: buildFields() clears #form-msg, so setting the
+    // confirmation before it would wipe the confirmation immediately.
+    buildFields();
+
+    const warnHtml = warnings.length
+        ? `<br>Worth a look: <ul>${warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul>`
+        : "";
+    message($("#form-msg"), warnings.length ? "warn" : "ok",
+        `<strong>Added</strong> to <code>${esc(entry.section)}</code>.${warnHtml}`);
+});
+
+function renderQueue() {
+    $("#queue-wrap").innerHTML =
+        `<p class="preview-note">${added.length} ` +
+        `${added.length === 1 ? "entry" : "entries"} added this session:</p>` +
+        `<ul class="queue">${added.map(a =>
+            `<li><code>${esc(a.section)}</code> &mdash; ${esc(a.title || a.image)}</li>`).join("")}</ul>`;
+}
+
+$("#download-btn").addEventListener("click", () => {
+    // Trailing CRLF, not LF: Python's csv writer terminates every record with
+    // CRLF, so matching it keeps a download byte-identical to the file except
+    // for the rows actually added. Otherwise every save would show the last
+    // line as changed.
+    const csv = Papa.unparse({ fields: FIELDS, data: rows.map(r => FIELDS.map(f => r[f] || "")) });
+    const blob = new Blob([csv + "\r\n"], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "portfolio.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+});
+</script>
+</body>
+</html>

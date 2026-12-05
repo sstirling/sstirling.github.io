@@ -162,27 +162,25 @@ disk fails, because `fetch` cannot read a `file://` URL.
 
 ---
 
-## Rebuilding the data file
+## How data/portfolio.csv was built
 
-`data/portfolio.csv` was generated once, from the per-section files the site used
-before. The script that did it is kept so the derivation stays auditable:
+It was generated once from the per-section files the site used before, by
+`scripts/migrate_to_unified.py`. That script is kept as the audit trail for how
+every one of the 175 rows was derived.
+
+**It no longer runs.** Its inputs, the six legacy CSVs, were deleted once the new
+site was verified; the script now exits with `missing input`. That is intended.
+`data/portfolio.csv` is the source of truth from here on, and there is nothing to
+rebuild it from. To read the originals, check out commit `db606cb`, the last one
+that contained them:
 
 ```bash
-python3 scripts/migrate_to_unified.py
+git show db606cb:data/portfolio-reporting.csv
 ```
 
-It reads the legacy CSVs in `data/` plus `scripts/photo-alt.csv`, writes
-`data/portfolio.csv`, and refuses to write if a row count is off or a photograph
-has no alt text. It never modifies its inputs, and running it twice produces a
-byte-identical file.
-
-**It is historical.** Once the legacy CSVs are deleted it will no longer run, and
-that is fine — `data/portfolio.csv` is the source of truth from here on. Do not
-re-run it after editing `portfolio.csv` by hand or through the form; it would
-overwrite your changes with the legacy content.
-
-`scripts/photo-alt.csv` holds the photography URLs and their alt text. It is the
-source of record for that section's original 20 entries.
+`scripts/photo-alt.csv` is still live and still matters: it holds the photography
+URLs and their alt text, and is the source of record for that section's original
+20 entries.
 
 ### Where the data came from
 

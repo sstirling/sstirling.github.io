@@ -75,7 +75,7 @@ be root-relative or absolute (see below), and the file uses CRLF line endings.
 One header for every section. Leave a column empty where it does not apply.
 
 ```
-section,title,description,image,alt,link,link_label,pdf,badge_text,badge_image,tag,slug
+section,title,description,image,alt,link,link_label,pdf,badge_text,badge_image,tag,slug,pin
 ```
 
 | Column | Meaning |
@@ -92,6 +92,7 @@ section,title,description,image,alt,link,link_label,pdf,badge_text,badge_image,t
 | `badge_image` | Award badge image URL. |
 | `tag` | Category. Drives the filter pills. |
 | `slug` | Not displayed. Kept because the values were hand-written. |
+| `pin` | Optional. Locks the entry to a fixed slot in its section. See below. |
 
 ### Which sections use which columns
 
@@ -104,6 +105,31 @@ section,title,description,image,alt,link,link_label,pdf,badge_text,badge_image,t
 | art | `title`, `image` | `alt`, `description` (stored, not displayed) |
 | music | `title`, `link` | — |
 | photography | `image`, `alt` | — |
+
+`pin` is available to every section and is always optional.
+
+### Order, and pinning
+
+**New entries go to the top of their section.** The form inserts there, so the
+newest thing you add is the first thing a visitor sees. Rows otherwise display in
+file order.
+
+**`pin` overrides that.** Give a row a number and it claims that slot in its
+section permanently; unpinned rows fill in around it. This is what lets you park
+something at a fixed position while newer work stacks above it.
+
+Reporting currently uses this: *The Force Report* is pinned to 3 and *Whose Vote
+Counts* to 4, so the two awarded pieces stay just below the two most recent
+entries no matter how much gets added.
+
+Notes:
+
+- Pins apply inside filtered views too, so a pinned entry keeps its precedence
+  within a category as well as the default list.
+- Two rows pinned to the same number will not collide destructively — the second
+  takes the next free slot. The form warns you when it would happen.
+- A pin past the end of a section is clamped to the end.
+- Nothing is ever dropped or duplicated by pinning.
 
 ### Filter pills
 

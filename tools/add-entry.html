@@ -130,7 +130,7 @@
 // The unified schema. Column order here is the column order written back out,
 // and must stay in step with scripts/migrate_to_unified.py.
 const FIELDS = ["section","title","description","image","alt","link","link_label",
-                "pdf","badge_text","badge_image","tag","slug"];
+                "pdf","badge_text","badge_image","tag","slug","pin"];
 
 // Which columns each section uses, in the order they should be asked for.
 // required: must be non-empty. Mirrors how scripts.js renders each layout, so
@@ -212,6 +212,14 @@ const SCHEMA = {
         ]
     }
 };
+
+// Pin is a curation control rather than content, and every section supports it,
+// so it is appended to each field list here instead of being repeated seven
+// times above.
+Object.values(SCHEMA).forEach(spec => spec.fields.push(
+    ["pin", "Pin to position", false,
+     "Leave blank for normal order. A number locks this entry to that slot, so newer entries stack above it instead of pushing it down."]
+));
 
 const DEFAULT_LABEL = { reporting: "Read More", editing: "Read More",
                         graphics: "Learn More", projects: "Learn More" };
@@ -365,6 +373,18 @@ function validate(entry) {
                     "code, the api.soundcloud.com URL, or the ID itself.");
     }
 
+    if (entry.pin && !/^\d+$/.test(entry.pin)) {
+        errors.push("Pin must be a whole number, or blank.");
+    } else if (entry.pin === "0") {
+        errors.push("Pin positions start at 1.");
+    } else if (entry.pin) {
+        const clash = rows.find(r => r.section === entry.section && r.pin === entry.pin);
+        if (clash) {
+            warnings.push(`"${clash.title || clash.image}" is already pinned to ` +
+                          `${entry.pin}; this one would take the next free slot.`);
+        }
+    }
+
     if (entry.badge_text && /\u{1F3C6}/u.test(entry.badge_text)) {
         warnings.push("Award text contains a trophy emoji. The badge image already " +
                       "shows one, so this would render two.");
@@ -451,12 +471,12 @@ $("#add-btn").addEventListener("click", () => {
         return;
     }
 
-    // Insert at the end of this section's run so the file stays grouped by
-    // section and the diff is a single added line.
-    let lastIndex = -1;
-    rows.forEach((r, i) => { if (r.section === entry.section) lastIndex = i; });
-    if (lastIndex === -1) rows.push(entry);
-    else rows.splice(lastIndex + 1, 0, entry);
+    // Insert at the START of this section's run: newest first. Sections stay
+    // contiguous, so the diff is still a single added line. Entries pinned to a
+    // slot hold their position regardless of what is added above them.
+    const firstIndex = rows.findIndex(r => r.section === entry.section);
+    if (firstIndex === -1) rows.push(entry);
+    else rows.splice(firstIndex, 0, entry);
 
     added.push(entry);
     renderCounts();

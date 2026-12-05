@@ -87,9 +87,55 @@ function observeElements(elements) {
 const ITEM_SELECTOR = ".card, .masonry-item, .music-item";
 
 // ========================================
+// Pinning
+// ========================================
+// A row with a numeric `pin` claims that 1-based slot in whatever list is being
+// rendered; unpinned rows fill in around it in file order. This is what keeps an
+// entry parked at a fixed position as newer entries are added above it — without
+// it, every addition would shove the curated items down by one.
+//
+// Pins apply to filtered lists too, so a pinned item keeps its precedence inside
+// a category view as well as the default one.
+function applyPins(data) {
+    const pinned = [], loose = [];
+    data.forEach(item => {
+        const p = parseInt(val(item, "pin"), 10);
+        if (Number.isInteger(p) && p > 0) pinned.push({ item, p });
+        else loose.push(item);
+    });
+    if (!pinned.length) return data;
+
+    const total = data.length;
+    pinned.sort((a, b) => a.p - b.p);
+
+    const slots = new Map();
+    pinned.forEach(({ item, p }) => {
+        // Clamp a pin past the end of the list, and on a collision take the next
+        // free slot, so two rows pinned to the same number cannot drop one.
+        let slot = Math.min(p, total);
+        while (slots.has(slot)) slot++;
+        if (slot > total) {
+            slot = 1;
+            while (slots.has(slot)) slot++;
+        }
+        slots.set(slot, item);
+    });
+
+    const out = [];
+    const queue = loose.slice();
+    for (let i = 1; i <= total; i++) {
+        if (slots.has(i)) out.push(slots.get(i));
+        else if (queue.length) out.push(queue.shift());
+    }
+    while (queue.length) out.push(queue.shift());   // never drop a row
+    return out;
+}
+
+// ========================================
 // Shared Render Utility
 // ========================================
 function renderItems(data, container, renderFn, initialCount) {
+    data = applyPins(data);
     container.innerHTML = "";
     const limit = initialCount || INITIAL_VISIBLE;
 

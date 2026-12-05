@@ -118,9 +118,13 @@ file order.
 section permanently; unpinned rows fill in around it. This is what lets you park
 something at a fixed position while newer work stacks above it.
 
-Reporting currently uses this: *The Force Report* is pinned to 3 and *Whose Vote
-Counts* to 4, so the two awarded pieces stay just below the two most recent
-entries no matter how much gets added.
+**Reporting is the only curated section.** *The Force Report* is pinned to 3 and
+*Whose Vote Counts* to 4, so the two awarded pieces stay just below the two most
+recent entries no matter how much gets added.
+
+Every other section is plain newest-first: no pins, newest at the top. If you
+find yourself wanting to pin something elsewhere the column is there, but the
+intent is that only reporting gets curated.
 
 Notes:
 

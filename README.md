@@ -289,6 +289,16 @@ meant to fix — the old reporting CSV carried 18 of them).
 
 ---
 
+## Social card
+
+`assets/social-card.png` (1200×630) is the image link previews show when the
+site is shared; `index.html` points at it with `og:image`. Its source is
+`scripts/social-card.html`, which carries the one-line headless Chrome command
+that rebuilds it. Platforms cache the image, so after changing it expect old
+previews to linger for days.
+
+---
+
 ## Accessibility
 
 - Every image has alt text. The migration refuses to run if a photograph lacks it.

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Social card source</title>
+<!--
+  Source for assets/social-card.png, the image link previews show when
+  sstirling.com is shared (og:image in index.html). 1200x630 is the size
+  Facebook, LinkedIn, Bluesky, Slack and iMessage all expect.
+
+  The photo is the site's old banner, loaded from its S3 home; only its right
+  third (the portrait) is shown. To rebuild after editing this file, run from
+  the repo root:
+
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless \
+      --hide-scrollbars --force-device-scale-factor=1 --window-size=1200,630 \
+      --virtual-time-budget=8000 --screenshot=assets/social-card.png \
+      "file://$PWD/scripts/social-card.html"
+-->
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+    * { box-sizing: border-box; margin: 0; }
+    body { width: 1200px; height: 630px; overflow: hidden; background: #fff; color: #16181d;
+           font-family: "Instrument Sans", sans-serif; position: relative; }
+    .photo { position: absolute; right: 0; top: 0; width: 720px; height: 630px;
+             background: url("https://portfolio-2025.s3.us-east-2.amazonaws.com/img/banner.png") right center / auto 100% no-repeat; }
+    /* Fade the photo's left edge into the white so there is no hard seam. */
+    .photo::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 150px;
+                     background: linear-gradient(to right, #fff, rgba(255, 255, 255, 0)); }
+    .text { position: absolute; left: 64px; top: 0; bottom: 0; width: 440px;
+            display: flex; flex-direction: column; justify-content: center; }
+    h1 { font-size: 92px; font-weight: 500; line-height: 0.98; letter-spacing: -0.03em; }
+    .role { margin-top: 28px; font-size: 30px; color: #16181d; }
+    .kinds { margin-top: 8px; font-size: 22px; line-height: 1.35; color: #5a6170; }
+    .url { position: absolute; left: 64px; bottom: 52px; font-size: 22px; font-weight: 600; color: #6a0dad; }
+</style>
+</head>
+<body>
+    <div class="photo"></div>
+    <div class="text">
+        <h1>Stephen<br>Stirling</h1>
+        <p class="role">Data reporter and editor</p>
+        <p class="kinds">Reporting, graphics, art,<br>music and photography</p>
+    </div>
+    <p class="url">sstirling.com</p>
+</body>
+</html>

@@ -11,14 +11,22 @@
 <meta http-equiv="Pragma" content="no-cache">
 <title>Add a portfolio entry</title>
 
-<!-- The real site stylesheet, so the preview below is the actual card, not an
+<!-- The real site stylesheet, so the preview below is the actual tile, not an
      approximation of it. Everything else on this page is styled inline. -->
 <link rel="stylesheet" href="../styles.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Palanquin:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 
 <style>
+    /* Colours this form uses for its own panels and buttons. They used to come
+       from the site stylesheet; the site no longer defines most of them. */
+    :root {
+        --text: #16181d; --border: rgba(0, 0, 0, 0.08); --radius: 12px;
+        --purple-dark: #4a0080; --purple-light: #f3e8ff;
+    }
+    #preview .tile { max-width: 400px; cursor: default; }
+    #preview .detail-text { max-width: 400px; padding: 16px 0 0; }
     body { background: #fafafa; padding: 0 0 4rem; }
     .wrap { max-width: 1100px; margin: 0 auto; padding: 2rem 1.25rem; }
     h1 { font-size: 1.6rem; margin: 0 0 0.35rem; }
@@ -111,7 +119,7 @@
         </div>
         <div>
             <h2 style="margin-top:0">Preview</h2>
-            <p class="preview-note">Rendered with the live stylesheet.</p>
+            <p class="preview-note">The tile as it appears on the wall, rendered with the live stylesheet.</p>
             <div id="preview"></div>
         </div>
     </div>
@@ -432,58 +440,56 @@ function validate(entry) {
 }
 
 // ---------- preview ----------
-// A deliberately small copy of the renderers in scripts.js. Kept separate so this
-// tool stays a single self-contained file; if card markup changes there, change it
-// here too.
+// A deliberately small copy of the tile and detail markup in scripts.js. Kept
+// separate so this tool stays a single self-contained file; if that markup
+// changes there, change it here too.
+const TYPE_LABEL = {
+    reporting: "Reporting", editing: "Editing", graphics: "Graphics", projects: "Projects",
+    art: "Art", music: "Music", photography: "Photography"
+};
+
 function renderPreview() {
     const entry = collect();
     const host = $("#preview");
-    const layout = SCHEMA[entry.section].layout;
+    const type = entry.section;
+    const alt = entry.alt || entry.title;
 
-    if (layout === "music") {
-        host.innerHTML = entry.link
-            ? `<div class="music-item visible"><iframe width="100%" height="166" scrolling="no"
-                 frameborder="no" allow="autoplay" title="${esc(entry.title)}"
-                 src="https://w.soundcloud.com/player/?url=${encodeURIComponent(entry.link)}&color=%2332c0c2&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false"></iframe></div>`
-            : `<p class="preview-note">Add a track to preview the player.</p>`;
+    if (type === "music" ? !entry.link : !entry.image) {
+        host.innerHTML = `<p class="preview-note">Add ${type === "music" ? "a track" : "an image"} to preview.</p>`;
         return;
     }
 
-    if (layout === "masonry") {
-        host.innerHTML = entry.image
-            ? `<div class="masonry-item visible"><img src="${esc(entry.image)}"
-                 alt="${esc(entry.alt || entry.title)}"></div>`
-            : `<p class="preview-note">Add an image to preview.</p>`;
-        return;
-    }
+    // The tile as it appears on the wall.
+    let html = `<div class="tile" data-type="${esc(type)}">`;
+    html += type === "music"
+        ? `<span class="tile-media tile-music"><span class="play"></span></span>`
+        : `<span class="tile-media"><img src="${esc(entry.image)}" alt="${esc(alt)}"></span>`;
+    html += `<span class="tile-cap"><span class="tile-type">${esc(TYPE_LABEL[type] || type)}</span>`;
+    if (entry.title) html += `<span class="tile-title">${esc(entry.title)}</span>`;
+    if (entry.badge_text || entry.badge_image) html += `<span class="tile-award">Award winner</span>`;
+    html += `</span></div>`;
 
-    let html = "";
-    if (entry.image) html += `<img src="${esc(entry.image)}" alt="${esc(entry.alt || entry.title)}">`;
-    html += `<div class="card-body"><h3>${esc(entry.title)}</h3>`;
-    if (entry.description) html += `<p>${esc(entry.description)}</p>`;
+    // What the detail view adds when the tile is opened.
+    let text = "";
+    if (entry.description) text += `<p class="detail-desc">${esc(entry.description)}</p>`;
+    if (!entry.title && !entry.description && alt) text += `<p class="detail-desc">${esc(alt)}</p>`;
     if (entry.badge_text || entry.badge_image) {
-        html += `<p class="award-text">`;
-        if (entry.badge_image) html += `<img class="award-badge" src="${esc(entry.badge_image)}" alt="">`;
-        if (entry.badge_text) html += esc(entry.badge_text);
-        html += `</p>`;
+        text += `<p class="detail-award">`;
+        if (entry.badge_image) text += `<img src="${esc(entry.badge_image)}" alt="">`;
+        text += esc(entry.badge_text || "Award winner") + `</p>`;
     }
-    if (entry.link || entry.pdf) {
-        html += `<div class="card-links">`;
+    if (type !== "music" && (entry.link || entry.pdf)) {
+        text += `<p class="detail-links">`;
         if (entry.link) {
-            html += `<a href="${esc(entry.link)}" target="_blank">` +
+            text += `<a class="detail-go" href="${esc(entry.link)}" target="_blank">` +
                     `${esc(entry.link_label || DEFAULT_LABEL[entry.section] || "Read More")}</a>`;
         }
-        if (entry.pdf) {
-            html += `<a href="${esc(entry.pdf)}" target="_blank">` +
-                    `<img class="pdf-icon" alt="Download PDF" ` +
-                    `src="https://portfolio-2025.s3.us-east-2.amazonaws.com/reporting/pdfs/pdf.png"></a>`;
-        }
-        html += `</div>`;
+        if (entry.pdf) text += `<a class="detail-pdf" href="${esc(entry.pdf)}" target="_blank">PDF</a>`;
+        text += `</p>`;
     }
-    html += `</div>`;
+    if (text) html += `<p class="preview-note" style="margin:1rem 0 0">Shown when the tile is opened:</p><div class="detail-text">${text}</div>`;
 
-    // .card starts at opacity 0 until .visible is added by the site's observer.
-    host.innerHTML = `<div class="card visible" style="max-width:280px">${html}</div>`;
+    host.innerHTML = html;
 }
 
 // ---------- add + save ----------

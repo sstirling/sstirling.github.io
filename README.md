@@ -21,21 +21,53 @@ Four files do the work:
 | `scripts.js` | Fetches the data, renders every section |
 | `data/portfolio.csv` | **All content for every section** |
 
-`index.html` ships with empty containers. On load, `scripts.js` fetches
-`data/portfolio.csv` once, groups the rows by their `section` column, and renders
-each group through one of three layouts. Nothing on the page is hardcoded content.
+`index.html` ships with an intro and an empty wall. On load, `scripts.js` fetches
+`data/portfolio.csv` once and builds everything else from it. Nothing on the page
+below the intro is hardcoded content.
 
-Parsing uses [PapaParse](https://www.papaparse.com/), loaded from a CDN at runtime.
+Parsing uses [PapaParse](https://www.papaparse.com/), loaded from a CDN.
 
-### Layouts
+### The wall
 
-| Layout | Sections | What it renders |
-|---|---|---|
-| `card` | reporting, editing, graphics, projects | Image, title, description, award line, links |
-| `masonry` | art, photography | Image only |
-| `music` | music | A SoundCloud player built from a track reference |
+The page is one wall of work, not a stack of sections. Each row in the data file
+becomes a tile showing its image at its natural shape, with no fixed crop, so a
+chart keeps its title and legend.
 
-Each section shows 4 items with a **View more** button for the rest.
+- **Type chips** at the top narrow the wall to one `section` value: reporting,
+  editing, graphics, projects, art, music or photography. The chips stay pinned
+  to the top of the window while scrolling.
+- **Topic chips** appear under them when the chosen type has two or more
+  distinct `tag` values. Today that is reporting only.
+- **Opening a tile** shows the piece large, with the description, award and
+  links that the wall leaves off. Music tiles open a SoundCloud player;
+  photographs show their alt text as a caption.
+- **30 tiles show at first**, with a button that adds 30 more.
+- **The address records the view**: `sstirling.com/#reporting` opens the
+  reporting view, and `#reporting/Enterprise` a topic within it. Links to the
+  old section anchors (`#art`, `#graphics` and so on) therefore still land on
+  the right work.
+
+### How the wall is sorted
+
+**Inside one type** (a chip is selected): file order, newest first, with any
+`pin` applied. See "Order, and pinning" below.
+
+**In the Everything view** the types are mixed on purpose, so the page does not
+show 44 reporting pieces before anything else:
+
+1. Each type is put in its own order, as above.
+2. Each piece is scored by how far down its own type it sits: 0 for the first,
+   just under 1 for the last.
+3. The wall is sorted on that score. Ties go to the type listed first in the
+   chips.
+
+So the wall opens with the top piece of each type, reporting first. After that
+the types appear in proportion to their size, each in its own order, newest
+near the top. Nothing is random; the wall is the same on every visit.
+
+Tiles are dealt left to right across the columns, so the order reads across the
+rows. The column count follows the width of the wall: one below 600px, two
+below 1000px, three below 1700px, four above.
 
 ---
 
@@ -53,8 +85,8 @@ anything to the server, it just hands you an updated CSV.
    opened via `file://` is not allowed to read neighbouring files, which is why
    the picker exists.
 2. Pick a section. The form shows only the fields that section can display.
-3. Fill it in. The preview on the right is a real card rendered with the live
-   stylesheet, not a mockup.
+3. Fill it in. The preview on the right is a real tile rendered with the live
+   stylesheet, not a mockup, followed by what the detail view will add.
 4. Click **Add entry**. It refuses rows that are missing a required field or that
    have a malformed path, and warns about duplicates and other likely mistakes.
 5. Click **Download portfolio.csv** and replace `data/portfolio.csv` with it.
@@ -105,16 +137,16 @@ section,title,description,image,alt,link,link_label,pdf,badge_text,badge_image,t
 | Column | Meaning |
 |---|---|
 | `section` | Which section the row belongs to. Required on every row. |
-| `title` | Card heading. Also the alt-text fallback when `alt` is empty. |
-| `description` | Body text under the title. |
-| `image` | Card or grid image. Root-relative (`/assets/x.png`) or a full URL. |
+| `title` | Shown under the tile and as the heading of the detail view. Also the alt-text fallback when `alt` is empty. |
+| `description` | Body text in the detail view. |
+| `image` | The tile image. Root-relative (`/assets/x.png`) or a full URL. |
 | `alt` | Alt text for `image`. Falls back to `title` if empty. |
-| `link` | Where the card's link points. |
+| `link` | Where the detail view's button points. For music, the track reference. |
 | `link_label` | Link text. Defaults to *Read More* (reporting, editing) or *Learn More* (graphics, projects). |
-| `pdf` | Optional PDF, shown as a small icon beside the link. Reporting only. |
-| `badge_text` | Award text. **No trophy emoji** — `badge_image` supplies the icon. |
+| `pdf` | Optional PDF, linked beside the button in the detail view. Reporting only. |
+| `badge_text` | Award text, shown in the detail view. The tile itself just says "Award winner". **No trophy emoji** — `badge_image` supplies the icon. |
 | `badge_image` | Award badge image URL. |
-| `tag` | Category. Drives the filter pills. |
+| `tag` | Topic. Drives the topic chips. |
 | `slug` | Not displayed. Kept because the values were hand-written. |
 | `pin` | Optional. Locks the entry to a fixed slot in its section. See below. |
 
@@ -126,7 +158,7 @@ section,title,description,image,alt,link,link_label,pdf,badge_text,badge_image,t
 | editing | `title`, `image` | `description`, `alt`, `link`, `link_label`, `badge_text`, `badge_image`, `tag` |
 | graphics | `title`, `image`, `alt` | `link`, `link_label` |
 | projects | `title`, `image` | `description`, `alt`, `link`, `link_label`, `tag`, `slug` |
-| art | `title`, `image` | `alt`, `description` (stored, not displayed) |
+| art | `title`, `image` | `alt`, `description` |
 | music | `title`, `link` | — |
 | photography | `image`, `alt` | — |
 
@@ -152,22 +184,24 @@ intent is that only reporting gets curated.
 
 Notes:
 
-- Pins apply inside filtered views too, so a pinned entry keeps its precedence
-  within a category as well as the default list.
+- Pins apply inside a topic view too, so a pinned entry keeps its precedence
+  within a topic as well as the full reporting list.
+- In the Everything view a pin fixes an entry's place among its own type, not
+  its tile position on the mixed wall. *The Force Report* is the third
+  reporting piece a visitor meets there, not the third tile.
 - Two rows pinned to the same number will not collide destructively — the second
   takes the next free slot. The form warns you when it would happen.
 - A pin past the end of a section is clamped to the end.
 - Nothing is ever dropped or duplicated by pinning.
 
-### Filter pills
+### Topic chips
 
-A section gets category pills only when **both** are true: it has two or more
-distinct `tag` values, and its markup in `index.html` contains a
-`<div class="filter-controls"></div>`.
+A type gets topic chips when its rows carry two or more distinct `tag` values.
+No markup change is needed.
 
-Today only reporting qualifies. Editing and projects carry a `tag` on every row,
-but every value is identical, so pills would filter nothing. To add pills to a
-section later, give its rows varied tags and add the div.
+Today only reporting qualifies. Editing and projects carry a `tag` on most rows,
+but every value is identical, so chips would filter nothing. To add topics to
+another type, give its rows varied tags.
 
 ### Music
 
@@ -177,11 +211,11 @@ Store a **track reference**, not embed markup:
 https://api.soundcloud.com/tracks/1603484769
 ```
 
-`scripts.js` builds the player from it. The form accepts a pasted embed snippet,
+`scripts.js` builds the player from it when the tile is opened. The form accepts a pasted embed snippet,
 that URL, or just the numeric ID, and normalises all three.
 
-`title` is not shown on the page — it becomes the player's accessible name, so
-screen-reader users hear which track a player is.
+`title` is shown under the music tile and becomes the player's accessible name,
+so screen-reader users hear which track a player is.
 
 ---
 
@@ -198,9 +232,10 @@ anything else.
 
 Many graphics images live at `/graphics/img/...`, which is served by the separate
 [`sstirling/graphics`](https://github.com/sstirling/graphics) repo, not this one.
-They are fine on the live site and **404 on a local server**, because that path
-does not exist locally. Expect roughly 67 broken images when developing locally.
-That is normal.
+That path does not exist on a local server. So that local development is not a
+wall of broken images, `scripts.js` loads `/graphics/` images and project links
+from `https://sstirling.com` when the page is served from `localhost` or
+`127.0.0.1`. On the live site the paths are used as written.
 
 ---
 

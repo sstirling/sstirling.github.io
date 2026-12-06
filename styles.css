@@ -1,626 +1,125 @@
+/* sstirling.com
+   One page: an intro, a row of filter chips, and a single wall of work shown
+   at its natural shape. scripts.js builds the chips, tiles and detail view
+   from data/portfolio.csv. tools/add-entry.html also loads this file so its
+   preview matches the site; if a tile or detail class is renamed here, rename
+   it there. */
+
 /* ========================================
-   Design System — Custom Properties
+   Structure: the wall, its tiles and the detail view
+   ======================================== */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+img { max-width: 100%; height: auto; display: block; }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+
+.page { max-width: 1680px; margin: 0 auto; padding: 0 clamp(16px, 3vw, 48px); }
+
+.chips { display: flex; flex-wrap: wrap; }
+.chip { cursor: pointer; white-space: nowrap; }
+
+.wall { display: flex; align-items: flex-start; }
+.wall-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+
+.tile { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.tile-media, .tile-cap, .tile-type, .tile-title, .tile-award { display: block; }
+.tile-media picture { display: contents; }
+.tile-media img { width: 100%; }
+.tile-music { aspect-ratio: 16 / 9; display: grid; place-items: center; }
+.play { width: 0; height: 0; border-style: solid; border-width: 16px 0 16px 26px; border-color: transparent transparent transparent currentColor; }
+
+.more-row { display: flex; justify-content: center; }
+#more { cursor: pointer; }
+
+dialog#detail { width: min(1240px, 94vw); max-height: 92vh; padding: 0; border: 0; overflow: auto; }
+.detail-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); }
+.detail-media { display: grid; place-items: center; min-width: 0; }
+.detail-media picture { display: contents; }
+.detail-media img { max-height: 84vh; width: auto; max-width: 100%; }
+.detail-player { width: 100%; border: 0; }
+.detail-close { position: sticky; top: 0; float: right; z-index: 2; cursor: pointer; }
+.detail-award { display: flex; align-items: center; gap: 10px; }
+.detail-award img { width: 34px; height: 34px; object-fit: cover; border-radius: 50%; flex: none; }
+.detail-links { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.detail-pdf { display: inline-flex; align-items: center; gap: 5px; }
+.pdf-icon { width: 16px; height: 16px; }
+
+@media (max-width: 760px) {
+    .detail-inner { grid-template-columns: 1fr; }
+    .detail-media img { max-height: 60vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+}
+
+/* ========================================
+   Look: white space, one typeface, almost no lines.
+   The work supplies the colour; the page stays out of its way.
    ======================================== */
 :root {
-    --purple: #6a0dad;
-    --purple-dark: #4a0080;
-    --purple-light: #f3e8ff;
-    --text: #1a1a1a;
-    --muted: #6b7280;
-    --border: rgba(0, 0, 0, 0.08);
-    --radius: 12px;
-    --shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-    --shadow-hover: 0 8px 24px rgba(0, 0, 0, 0.12);
-    --max-width: 1100px;
-}
-
-/* ========================================
-   Reset & Base
-   ======================================== */
-*, *::before, *::after {
-    box-sizing: border-box;
-}
-
-html {
-    scroll-behavior: smooth;
-    scroll-padding-top: 70px;
-}
-
-body {
-    font-family: 'Palanquin', sans-serif;
-    margin: 0;
-    padding: 0;
-    line-height: 1.6;
-    color: var(--text);
-    background: #fff;
-}
-
-a {
-    color: var(--purple);
-    font-weight: 600;
-    text-decoration: none;
-    transition: color 0.2s ease;
-}
-
-a:hover {
-    color: var(--purple-dark);
-    text-decoration: underline;
-}
-
-img {
-    max-width: 100%;
-    height: auto;
-}
-
-/* ========================================
-   Banner / Header
-   ======================================== */
-header {
-    margin: 0;
-    padding: 0;
-    line-height: 0;
-}
-
-header img {
-    width: 100%;
-    display: block;
-}
-
-/* ========================================
-   Typography
-   ======================================== */
-h1, h2, h3, h4, h5, h6 {
-    font-family: 'Palanquin', sans-serif;
-    font-weight: 700;
-    line-height: 1.2;
-}
-
-/* ========================================
-   Sticky Nav
-   ======================================== */
-nav {
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    background: rgba(255, 255, 255, 0.85);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--border);
-    transition: box-shadow 0.3s ease;
-}
-
-nav.scrolled {
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
-}
-
-.nav-inner {
-    max-width: var(--max-width);
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.75rem 2rem;
-}
-
-.nav-name {
-    font-weight: 700;
-    font-size: 1.05rem;
-    color: var(--text);
-}
-
-.nav-name:hover {
-    color: var(--purple);
-    text-decoration: none;
-}
-
-.nav-links {
-    display: flex;
-    gap: 1.5rem;
-    flex-wrap: wrap;
-}
-
-.nav-links a {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: var(--muted);
-    text-decoration: none;
-    padding: 0.25rem 0;
-    border-bottom: 2px solid transparent;
-    transition: color 0.2s ease, border-color 0.2s ease;
-}
-
-.nav-links a:hover {
-    color: var(--text);
-    text-decoration: none;
-}
-
-.nav-links a.active {
-    color: var(--purple);
-    border-bottom-color: var(--purple);
-}
-
-/* ========================================
-   Container
-   ======================================== */
-.container {
-    max-width: var(--max-width);
-    margin: 0 auto;
-    padding: 2rem;
-}
-
-/* ========================================
-   Bio / Hero Section
-   ======================================== */
-.bio-section {
-    padding: 3rem 0 2rem;
-    margin-bottom: 1rem;
-}
-
-.bio-section h1 {
-    font-size: clamp(2.5rem, 5vw, 3.5rem);
-    margin: 0 0 1rem 0;
-    color: var(--text);
-}
-
-.bio-section p {
-    font-family: 'Prompt', sans-serif;
-    font-weight: 200;
-    font-size: clamp(1rem, 2.5vw, 1.25rem);
-    color: var(--text);
-    line-height: 1.7;
-    margin: 0 0 0.75rem 0;
-}
-
-/* ========================================
-   Section Styling
-   ======================================== */
-.portfolio-section {
-    margin-bottom: 4rem;
-}
-
-.portfolio-section h2 {
-    font-size: 1.75rem;
-    margin-bottom: 1.5rem;
-    padding-bottom: 0.5rem;
-    border-bottom: 2px solid var(--border);
-}
-
-/* ========================================
-   Filter Pills
-   ======================================== */
-.filter-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 1.5rem;
-}
-
-.filter-pill {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    padding: 0.4rem 1rem;
-    border-radius: 100px;
-    border: 1.5px solid var(--border);
-    background: #fff;
-    color: var(--muted);
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.filter-pill:hover {
-    border-color: var(--purple);
-    color: var(--purple);
-}
-
-.filter-pill.active {
-    background: var(--purple);
-    border-color: var(--purple);
-    color: #fff;
-}
-
-/* ========================================
-   Card Grid
-   ======================================== */
-.card-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-    gap: 1.25rem;
-}
-
-/* ========================================
-   Cards
-   ======================================== */
-.card {
-    background: #fff;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    overflow: hidden;
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
-    opacity: 0;
-    transform: translateY(20px);
-}
-
-.card.visible {
-    opacity: 1;
-    transform: translateY(0);
-    transition: opacity 0.5s ease, transform 0.5s ease, box-shadow 0.25s ease;
-}
-
-.card:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--shadow-hover);
-}
-
-/* /assets/ images are wrapped in <picture> so a WebP source can be offered,
-   which makes the image a grandchild. display: contents removes the wrapper
-   from layout entirely, so a wrapped image boxes exactly like a bare one. */
-.card > picture {
-    display: contents;
-}
-
-.card > img,
-.card > picture > img {
-    width: 100%;
-    height: 140px;
-    object-fit: cover;
-    display: block;
-}
-
-.card-body {
-    padding: 0.75rem;
-}
-
-.card-body h3 {
-    font-size: 0.875rem;
-    margin: 0 0 0.3rem 0;
-    color: var(--text);
-}
-
-.card-body p {
-    font-size: 0.8rem;
-    color: var(--muted);
-    margin: 0 0 0.35rem 0;
-    line-height: 1.45;
-}
-
-.card-body .award-text {
-    font-size: 0.75rem;
-    color: var(--muted);
-    font-style: italic;
-    margin: 0 0 0.35rem 0;
-}
-
-/* Award badge image, sized to sit on the award line without disturbing it.
-   Decorative: the award text beside it carries the meaning. */
-.card-body .award-badge {
-    width: 14px;
-    height: 14px;
-    object-fit: contain;
-    vertical-align: -2px;
-    margin-right: 0.3rem;
-}
-
-.card-body a {
-    font-size: 0.8rem;
-    font-weight: 600;
-}
-
-.card-body .card-links {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-top: 0.5rem;
-}
-
-.pdf-icon {
-    width: 14px;
-    height: 14px;
-    opacity: 0.5;
-    transition: opacity 0.2s ease;
-}
-
-.pdf-icon:hover {
-    opacity: 1;
-}
-
-/* ========================================
-   View More Button
-   ======================================== */
-.view-more-btn {
-    display: block;
-    margin: 1.5rem auto 0;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--purple);
-    background: none;
-    border: 1.5px solid var(--purple);
-    padding: 0.5rem 1.5rem;
-    border-radius: 100px;
-    cursor: pointer;
-    transition: background 0.2s ease, color 0.2s ease;
-}
-
-.view-more-btn:hover {
-    background: var(--purple);
-    color: #fff;
-}
-
-.card.hidden-item,
-.masonry-item.hidden-item,
-.music-item.hidden-item {
-    display: none;
-}
-
-/* ========================================
-   Masonry Grid (Photography, Art, Graphics)
-   ======================================== */
-.masonry-grid {
-    columns: 3;
-    column-gap: 1rem;
-}
-
-#graphics-grid {
-    columns: unset;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 1.25rem;
-}
-
-.masonry-item {
-    break-inside: avoid;
-    margin-bottom: 1rem;
-    border-radius: var(--radius);
-    overflow: hidden;
-    position: relative;
-    opacity: 0;
-    transform: translateY(20px);
-}
-
-.masonry-item.visible {
-    opacity: 1;
-    transform: translateY(0);
-    transition: opacity 0.5s ease, transform 0.5s ease;
-}
-
-.masonry-item img {
-    width: 100%;
-    display: block;
-    border-radius: var(--radius);
-    transition: transform 0.3s ease;
-}
-
-.masonry-item:hover img {
-    transform: scale(1.03);
-}
-
-/* Graphics items in grid context */
-#graphics-grid .masonry-item {
-    margin-bottom: 0;
-}
-
-.masonry-item.graphics-item {
-    cursor: pointer;
-}
-
-.masonry-item .item-overlay {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    padding: 1rem;
-    background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
-    border-radius: 0 0 var(--radius) var(--radius);
-    opacity: 0;
-    transition: opacity 0.3s ease;
-}
-
-.masonry-item:hover .item-overlay {
-    opacity: 1;
-}
-
-.masonry-item .item-overlay span {
-    color: #fff;
-    font-size: 0.85rem;
-    font-weight: 600;
-}
-
-/* ========================================
-   Section Footer / View All Link
-   ======================================== */
-.section-footer {
-    text-align: center;
-    margin-top: 1.5rem;
-}
-
-.view-all-link {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: var(--purple);
-    transition: color 0.2s ease;
-}
-
-.view-all-link:hover {
-    color: var(--purple-dark);
-}
-
-/* ========================================
-   Music List
-   ======================================== */
-.music-list {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-}
-
-.music-item {
-    border-radius: var(--radius);
-    overflow: hidden;
-    opacity: 0;
-    transform: translateY(20px);
-}
-
-.music-item.visible {
-    opacity: 1;
-    transform: translateY(0);
-    transition: opacity 0.5s ease, transform 0.5s ease;
-}
-
-.music-item iframe {
-    display: block;
-    border-radius: var(--radius);
-}
-
-/* ========================================
-   Resume Section
-   ======================================== */
-.resume-section {
-    text-align: center;
-    padding: 3rem 0;
-}
-
-.resume-btn {
-    display: inline-block;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    font-size: 1rem;
-    font-weight: 600;
-    color: #fff;
-    background: var(--purple);
-    padding: 0.85rem 2rem;
-    border-radius: 100px;
-    text-decoration: none;
-    transition: background 0.2s ease, transform 0.2s ease;
-}
-
-.resume-btn:hover {
-    background: var(--purple-dark);
-    transform: translateY(-2px);
-    color: #fff;
-    text-decoration: none;
-}
-
-/* ========================================
-   Back to Top Button
-   ======================================== */
-#back-to-top {
-    position: fixed;
-    bottom: 2rem;
-    right: 2rem;
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    border: none;
-    background: var(--purple);
-    color: #fff;
-    font-size: 1.25rem;
-    cursor: pointer;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 0.3s ease, visibility 0.3s ease, transform 0.2s ease;
-    z-index: 50;
-    box-shadow: var(--shadow);
-}
-
-#back-to-top.show {
-    opacity: 1;
-    visibility: visible;
-}
-
-#back-to-top:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-hover);
-}
-
-/* ========================================
-   Footer
-   ======================================== */
-footer {
-    background: var(--text);
-    color: rgba(255, 255, 255, 0.7);
-    text-align: center;
-    padding: 1.5rem 0;
-    font-size: 0.85rem;
-}
-
-footer p {
-    margin: 0;
-}
-
-/* ========================================
-   Responsive — Tablet
-   ======================================== */
-@media (max-width: 900px) {
-    .masonry-grid {
-        columns: 2;
-    }
-
-    #graphics-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
-    .nav-inner {
-        padding: 0.6rem 1.5rem;
-    }
-
-    .nav-links {
-        gap: 1rem;
-    }
-}
-
-/* ========================================
-   Responsive — Mobile
-   ======================================== */
-@media (max-width: 520px) {
-    .container {
-        padding: 1rem;
-    }
-
-    .nav-inner {
-        flex-direction: column;
-        gap: 0.5rem;
-        padding: 0.6rem 1rem;
-    }
-
-    .nav-links {
-        gap: 0.6rem;
-        justify-content: center;
-    }
-
-    .nav-links a {
-        font-size: 0.8rem;
-    }
-
-    .card-grid {
-        grid-template-columns: repeat(2, 1fr);
-        gap: 0.75rem;
-    }
-
-    .card > img,
-    .card > picture > img {
-        height: 100px;
-    }
-
-    .masonry-grid {
-        columns: 2;
-    }
-
-    #graphics-grid {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
-    .bio-section {
-        padding: 2rem 0 1rem;
-    }
-
-    .portfolio-section {
-        margin-bottom: 3rem;
-    }
-
-    #back-to-top {
-        bottom: 1rem;
-        right: 1rem;
-    }
+    --ink: #16181d;
+    --muted: #5a6170;      /* 6.3:1 on white */
+    --hair: rgba(0, 0, 0, 0.09);
+    --purple: #6a0dad;     /* the site's existing accent, used for links only */
+}
+body { font-family: "Instrument Sans", sans-serif; color: var(--ink); background: #fff; line-height: 1.55; }
+a { color: var(--purple); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+
+.intro { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 2.2fr); gap: 24px 48px; padding: clamp(40px, 8vw, 110px) 0 clamp(32px, 5vw, 72px); }
+.intro h1 { margin: 0; font-size: clamp(1.9rem, 3.2vw, 2.9rem); font-weight: 500; letter-spacing: -0.02em; line-height: 1.1; }
+.intro-text { max-width: 62ch; color: var(--muted); font-size: 1.02rem; }
+.intro-text p { margin: 0 0 14px; }
+.intro-text b { color: var(--ink); font-weight: 600; }
+.intro-links { display: flex; flex-wrap: wrap; gap: 6px 28px; }
+
+.controls { position: sticky; top: 0; z-index: 5; background: rgba(255, 255, 255, 0.96); padding: 14px 0 10px; margin-bottom: 28px; }
+.chips { gap: 4px 26px; }
+.chip { background: none; border: 0; padding: 6px 0; font-size: 1.05rem; color: var(--muted); border-bottom: 2px solid transparent; }
+.chip:hover { color: var(--ink); }
+.chip[aria-pressed="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.chip-count { font-size: 0.78rem; font-weight: 400; color: var(--muted); margin-left: 2px; vertical-align: 0.35em; }
+.chips-topics { margin-top: 8px; gap: 2px 20px; }
+.chips-topics .chip { font-size: 0.92rem; }
+.status { margin: 10px 0 0; font-size: 0.85rem; color: var(--muted); display: flex; gap: 20px; flex-wrap: wrap; }
+
+.wall { gap: clamp(20px, 3vw, 48px); }
+.wall-col { gap: clamp(36px, 4.5vw, 68px); }
+.tile-media { outline: 1px solid var(--hair); outline-offset: -1px; }
+.tile-music { background: #f4f3f7; color: var(--ink); }
+.tile-cap { padding-top: 12px; }
+.tile-type { font-size: 0.78rem; color: var(--muted); }
+.tile-title { font-size: 1rem; font-weight: 500; line-height: 1.35; max-width: 46ch; }
+.tile-award { font-size: 0.78rem; color: var(--purple); font-weight: 600; margin-top: 2px; }
+.tile:hover .tile-title { text-decoration: underline; text-underline-offset: 3px; }
+.tile-media img { transition: opacity 0.2s ease; }
+.tile:hover .tile-media img { opacity: 0.86; }
+
+.more-row { padding: 64px 0 24px; }
+#more { background: none; border: 1px solid var(--ink); border-radius: 999px; padding: 12px 28px; font-size: 0.95rem; }
+#more:hover { background: var(--ink); color: #fff; }
+footer { padding: 48px 0; color: var(--muted); font-size: 0.85rem; }
+
+/* A light backdrop on purpose: most of the graphics are made for white, and a
+   dark overlay behind them behind them is jarring. */
+dialog#detail { background: #fff; color: var(--ink); box-shadow: 0 24px 80px rgba(20, 22, 30, 0.18); }
+dialog#detail::backdrop { background: rgba(255, 255, 255, 0.9); }
+.detail-media { background: #fff; padding: 28px; }
+.detail-text { padding: 56px 32px 32px 8px; }
+.detail-close { background: #fff; border: 0; padding: 14px 18px; font-size: 0.85rem; color: var(--muted); }
+.detail-close:hover { color: var(--ink); }
+.detail-type { margin: 0 0 10px; font-size: 0.82rem; color: var(--muted); }
+.detail-tag::before { content: " / "; }
+.detail-text h2 { margin: 0 0 14px; font-size: 1.45rem; font-weight: 600; line-height: 1.22; letter-spacing: -0.01em; }
+.detail-desc { margin: 0 0 18px; color: var(--muted); }
+.detail-award { font-size: 0.88rem; margin: 0 0 20px; }
+.detail-go { display: inline-block; background: var(--ink); color: #fff; text-decoration: none; padding: 10px 22px; border-radius: 999px; font-weight: 500; }
+.detail-go:hover { background: var(--purple); }
+
+@media (max-width: 760px) {
+    .intro { grid-template-columns: 1fr; }
+    .detail-text { padding: 8px 24px 28px; }
+    .detail-media { padding: 16px; }
 }
